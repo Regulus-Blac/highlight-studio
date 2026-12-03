@@ -13,6 +13,8 @@
     "server_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "legacy_server_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "remote_config": {"type": "boolean"},
+    "local_history": {"type": "boolean"},
+    "local_history_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "connection_error": {
       "oneOf": [
         {"type": "null"},

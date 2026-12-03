@@ -25,6 +25,8 @@ python -m apps.backend.server --port 8001 --runtime runtime/local-demo --adapter
 
 **服务器无法连接也能启动网页。** 启动器先打开本机页面，在后台尝试远程连接；连接中或不可用时，“云端处理”置灰，仍可导入预览并体验本机演示。安装了 CPU 媒体依赖和 FFmpeg/FFprobe 时可模拟片段及导出，否则使用空结果演示，不进行真实分析。服务器恢复或更新配置后，点击页面右上角“重新检查连接”即可重连，无需重启网页。详见[离线启动说明](docs/changes/2026-11-27-offline-startup.md)。
 
+**以前的结果可离线查看和导出。** 在“任务记录”中打开本机保存的记录，无需预测服务器或模型。统一入口会发现旧本机任务，并保存完整预测与原视频；原结果可下载 JSONL，有高光时可用本机 CPU 单段或拼接导出 MP4。旧版只留下编号的记录，可导入此前下载的 JSONL 并关联原视频恢复。生成新 MP4 需要本机媒体依赖及 FFmpeg/FFprobe；程序也支持被忽略的 `runtime/media-tools/bin/` 工具目录。详见[离线历史初稿](docs/changes/2026-12-03-offline-history.md)。本次后台更新后需重启统一入口。
+
 其他部署可在平台启动已部署的GPU实例，再在本机项目目录运行：
 
 ```sh
@@ -40,7 +42,7 @@ python scripts/connect_demo.py --host <SSH主机> --user <SSH用户名> --ssh-po
 
 - 适合单个受信任操作者/课堂演示；服务默认回环监听，没有通用公网入口、账号注册或多用户隔离。
 - 单runtime一个worker，预测/导出串行，排队预测可取消；运行中取消尚未实现。
-- SQLite保存任务/导出；浏览器保存最近任务与已应用编辑。没有服务端Project/EditRevision或业务v2。
+- SQLite保存任务/导出；统一入口在本机存档已完成结果和原视频，浏览器保存最近100条摘要、编辑及离线资料。没有服务端Project/EditRevision或业务v2。
 - CFR/VFR 均可通过媒体准入；VFR 暂用平均帧率换算时间，音画同步与真实时间戳映射暂未处理。无旋转、音视频零起始、单视频流等检查保留；默认上限512 MiB、10分钟、4K像素、120fps/72000帧，上限不等于性能保证。
 - 真正的本机F1需手动准备完整资产/CUDA环境；模型下载器、设备检测、缓存管理尚未交付，本轮推迟。
 - 已增加保存连接且支持离线使用的统一启动入口、可拖动播放指针、裁剪预览逐段暂停和失败后重新导入。维护清理等其余改进仍按分工推进。
@@ -53,6 +55,7 @@ python scripts/connect_demo.py --host <SSH主机> --user <SSH用户名> --ssh-po
 | apps/backend | HTTP API、上传与业务入口 |
 | services/task_service | SQLite持久任务、单worker与恢复 |
 | services/media | 媒体校验、片段/裁剪规则、MP4/JSONL导出 |
+| services/history.py | 已完成结果与原视频的本机存档、旧库发现及离线导出 |
 | services/model_adapter | 唯一模型接入点，资产校验和四阶段F1 runner |
 | contracts | 已实现v1接口契约与示例 |
 | references/competition-f1 | 129项固定F1源码/配置，新视频runner验证后使用 |

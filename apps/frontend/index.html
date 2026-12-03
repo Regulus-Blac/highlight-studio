@@ -35,6 +35,11 @@
       </section>
       <div class="flow" aria-label="剪辑流程"><div class="flow-step current" id="step-import"><span>01</span><div><strong>导入素材</strong><small>选择视频与目标画幅</small></div></div><i></i><div class="flow-step" id="step-analyze"><span>02</span><div><strong>发现高光</strong><small id="analysis-step-copy">分析片段与推荐构图</small></div></div><i></i><div class="flow-step" id="step-export"><span>03</span><div><strong>预览与导出</strong><small>微调片段，完成作品</small></div></div></div>
       <div class="mode-banner"><div class="notice mock-notice" id="mode-notice" role="status">正在检查运行模式…</div><button id="mode-help" class="text-button">了解当前模式 →</button></div>
+      <section id="history-detail" class="panel history-detail" hidden>
+        <h2>本机历史记录</h2><p id="history-note" class="helper" role="status"></p>
+        <div class="history-actions"><a id="history-source-download" class="button secondary" hidden>下载原视频</a><button id="history-result-download" class="button secondary" disabled>下载原预测 JSONL</button><button id="history-record-download" class="button secondary">保存记录信息</button><button id="history-import-result" class="button secondary">导入已保存的 JSONL</button><button id="history-relink-source" class="button secondary">关联原视频</button></div>
+        <input id="history-result-file" type="file" accept=".jsonl,.json" hidden><input id="history-source-file" type="file" accept=".mp4,.mov,.mkv,.webm,.avi" hidden>
+      </section>
       <div class="editor-grid">
         <div class="editor-left">
           <section class="panel viewer-panel" aria-labelledby="viewer-title">
@@ -58,7 +63,7 @@
       </div>
       <footer class="page-footer"><span>HIGHLIGHT STUDIO</span><span>专注精彩，自在创作。</span></footer>
     </section>
-    <section id="history-view" class="view" hidden><div class="page-heading"><div class="eyebrow">YOUR CREATIVE JOURNEY</div><h1>任务记录</h1><p>保存在当前浏览器中的最近 20 个任务，点击继续处理。</p></div><div id="history-list" class="history-list"></div></section>
+    <section id="history-view" class="view" hidden><div class="page-heading"><div class="eyebrow">YOUR CREATIVE JOURNEY</div><h1>任务记录</h1><p>合并本机存档与当前浏览器的最近记录。已保存的结果可离线查看和导出。</p><button id="history-refresh" class="button secondary">刷新本机记录</button><button id="history-import-new" class="button secondary">导入已保存结果</button></div><div id="history-list" class="history-list"></div></section>
     <section id="settings-view" class="view" hidden><div class="page-heading"><div class="eyebrow">WORKSPACE SETTINGS</div><h1>使用设置</h1><p>查看处理方式与服务状态。</p></div><div class="compute-settings">
       <section class="panel settings-panel"><div class="settings-heading"><span class="execution-icon">☁</span><div><h2>云端处理</h2><p class="helper">上传视频，自动分析与剪辑</p></div><span class="availability" id="cloud-status">检查中</span></div>
         <p class="compute-description">视频上传后自动分析，完成后可预览、调整片段并下载成片。</p>

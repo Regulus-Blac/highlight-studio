@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LocalHistorySnapshotRequestV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api_version", "task", "filename"],
+  "properties": {
+    "api_version": {"const": "1"},
+    "filename": {"type": "string", "minLength": 1, "maxLength": 255},
+    "task": {
+      "allOf": [
+        {"$ref": "task.schema.json"},
+        {"properties": {"status": {"const": "succeeded"}}}
+      ]
+    },
+    "preview": {"$ref": "preview.schema.json"}
+  }
+}

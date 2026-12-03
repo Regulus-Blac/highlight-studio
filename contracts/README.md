@@ -95,3 +95,24 @@ HTTP 错误体保持原 `error.code/message`，执行错误使用 `code/message/
 `deployment.schema.json` 增加可选 `server_id`（64位摘要）、旧记录迁移目标 `legacy_server_id`、`remote_config` 和 nullable `connection_error`；错误包含面向操作者的 code/message，首次连接还包含需核对的 SHA256 fingerprint。原描述兼容。主机身份确认先于密码发送；已信任主机密钥改变时拒绝登录。
 
 真实客户端可使用 `/remote/{server_id}/` 传输前缀；网关在转发前以及取得传输锁后确认目标仍一致，否则返回 `409 configuration_changed`。移除前缀后路由、请求、响应与 Range 语义不变。前端依据记录的服务器身份为原生视频和下载选路，不能依据当前服务器把旧任务发往新目标；本机演示继续使用 `/demo/`。
+
+## 本机历史存档（2026-12-03）
+
+统一入口可选声明 `local_history=true` 与 `local_history_id`（本机 runtime 的64位来源摘要）。存档不要求远程连接、模型可用或 GPU；其他启动方式不必实现此能力。以下管理接口仅允许本机同源访问，使用现有 `error.code/message`。
+
+| 方法与路径 | 请求/响应 | 含义 |
+|---|---|---|
+| `GET /api/v1/history` | `history-list.schema.json` | 合并本机存档与可发现旧库的已完成任务，最多100条 |
+| `POST /api/v1/history/{origin}/snapshot` | `history-snapshot-request.schema.json` → `history-snapshot.schema.json`，200 | 保存完整成功任务及可选预览元数据；原任务、结果、预览均为既有 v1 |
+| `POST /api/v1/history/{origin}/uploads?upload_id=...&filename=...&sha256=...` | 原始视频字节 → `history-upload.schema.json`，201 | 保存原视频，最多512 MiB；历史 video_id 允许非空字符串；sha256可选，提供时必须匹配 |
+| `GET /history/{origin}/api/v1/tasks/{id}` | `task.schema.json` | 读取存档成功任务 |
+| `GET /history/{origin}/api/v1/tasks/{id}/result` | `prediction-result.schema.json` | 读取原预测 |
+| `GET /history/{origin}/api/v1/tasks/{id}/result-file` | 单条完整 prediction v1 JSONL | 无原视频时也可下载原结果 |
+| `GET /history/{origin}/api/v1/tasks/{id}/source` | 原视频，支持 Range | 需要存档原视频及摘要一致 |
+| `GET/POST /history/{origin}/api/v1/tasks/{id}/preview` | 沿用 `preview-request/preview.schema.json` | 按原预测与元数据校验片段；POST为完整编辑方案 |
+| `POST /history/{origin}/api/v1/exports` | 沿用 `export-request/export.schema.json` | 本机 CPU 渲染，无预测调用 |
+| `GET /history/{origin}/api/v1/exports/{id}` 及 `/file` | 沿用导出状态与文件/Range语义 | 查询、下载本机成片 |
+
+`origin` 为64位小写十六进制来源摘要，远程记录沿用原 server_id，本机库按绝对 runtime 路径生成摘要。同一来源的不同预测不能覆盖同一 task_id（409 history_conflict）。导入只接受完整成功结果，并验证 video_id、画幅、engine/mock一致；已有源摘要不一致返回409 source_changed，即使客户端未提交sha256也不会绕过已有摘要。旧本机库以只读连接发现，按需复制原视频和已成功成片。
+
+历史命名空间不开放预测创建或取消。没有原视频时可以读取结果、下载原 JSONL；生成 MP4需要原视频、FFmpeg/FFprobe和本机媒体依赖。前端浏览器缓存另支持接口不可用时下载已保存资料，不改变服务端状态或伪造任务。完整使用说明见[离线历史初稿](../docs/changes/2026-12-03-offline-history.md)。

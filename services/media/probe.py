@@ -18,6 +18,9 @@ class MediaError(Exception):
 
 def binary(name):
     value = os.environ.get(name.upper() + "_BIN") or shutil.which(name)
+    if not value and name in {'ffmpeg', 'ffprobe'}:
+        portable = Path(__file__).resolve().parents[2]/'runtime/media-tools/bin'/(name+('.exe' if os.name == 'nt' else ''))
+        if portable.is_file(): value = str(portable)
     if not value:
         raise MediaError("media_tools_unavailable", f"Install {name} or configure {name.upper()}_BIN")
     return value

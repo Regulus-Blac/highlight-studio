@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LocalHistorySnapshotV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api_version", "history_id", "task_id", "source_available"],
+  "properties": {
+    "api_version": {"const": "1"},
+    "history_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "task_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "source_available": {"type": "boolean"}
+  }
+}

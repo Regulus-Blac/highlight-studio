@@ -20,6 +20,7 @@ from apps.backend.server import make_server as make_local_server
 from services.model_adapter.adapter import MockAdapter
 from services.media.probe import MediaError, binary
 from services.task_service.store import TaskError
+from services.history import HistoryService
 from scripts.remote_settings import (CONFIG_FIELDS, ConnectionIssue, PasswordProcess,
                                      public_config, revision, server_id, write_config)
 
@@ -285,17 +286,25 @@ def demo_adapter():
         return MockAdapter()
 
 
-def make_server(profile, process, *, runtime=None, adapter=None):
+def make_server(profile, process, *, runtime=None, adapter=None, history_roots=()):
     connection = process if isinstance(process, RemoteConnection) else RemoteConnection(profile, process=process, local_demo=False)
     server = make_local_server(port=profile['local_port'], runtime=runtime or ROOT/'runtime/gpu-demo/local',
                                adapter=adapter or MockAdapter(), allow_mock_media=True)
     base = server.RequestHandlerClass
+    history = HistoryService(server.store.root/'history', server.store.root, history_roots)
+    original_close = server.server_close
+    def close_with_history():
+        history.close()
+        original_close()
+    server.server_close = close_with_history
 
     class Handler(base):
         def handle_request(self):
             origin = f'http://127.0.0.1:{self.server.server_port}'
             if self.headers.get('Host') != origin.removeprefix('http://') or self.headers.get('Origin', origin) != origin:
                 self.error(403, 'origin_not_allowed', 'Only same-origin requests are allowed')
+                return
+            if connection.local_demo and history.handle(self):
                 return
             if self.path == '/api/v1/remote-config' and connection.local_demo:
                 if not connection.saved_config_path:
@@ -331,7 +340,10 @@ def make_server(profile, process, *, runtime=None, adapter=None):
                 super().do_GET()
                 return
             if self.command == 'GET' and self.path == '/api/v1/deployment':
-                self.respond(200, connection.descriptor())
+                descriptor = connection.descriptor()
+                if connection.local_demo:
+                    descriptor.update(local_history=True, local_history_id=history.local_id)
+                self.respond(200, descriptor)
                 return
             if self.command == 'POST' and self.path == '/api/v1/deployment' and connection.local_demo:
                 try:
@@ -417,7 +429,7 @@ def main():
     connection = RemoteConnection(profile, config_path=args.config, saved_config_path=saved_config)
     server = None
     try:
-        server = make_server(profile, connection, runtime=args.runtime, adapter=demo_adapter())
+        server = make_server(profile, connection, runtime=args.runtime, adapter=demo_adapter(), history_roots=[ROOT/'runtime'])
         connection.connect()
         address = f"http://127.0.0.1:{profile['local_port']}"
         print('Ready: ' + address, flush=True)
