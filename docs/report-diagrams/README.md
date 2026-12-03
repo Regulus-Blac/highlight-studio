@@ -1,6 +1,6 @@
 # 项目报告配图
 
-对应 `docs/项目报告.docx`。SVG 保留可编辑文字和矢量线条，PNG 为 3000 像素宽的 Word 兼容版本。
+对应 `docs/项目报告.docx`。报告中的 9 张绘制图已嵌入 SVG，保留矢量文字和线条；同时内置 PNG 回退图供不支持 SVG 的旧版阅读器显示。界面截图保留原始位图。
 
 | 文件 | 报告位置 |
 | --- | --- |
@@ -16,6 +16,6 @@
 
 依据：`apps/backend/server.py`、`services/task_service/`、`services/media/`、`services/model_adapter/`、`scripts/start_demo.py` 及 `docs/changes/`。采用关键路径概览，省略辅助方法和重复轮询消息；类图的虚线箭头表示使用依赖。真实界面截图保留原图，不以绘制的原型代替运行证据。
 
-重绘：Windows 安装 Pillow 后执行 `python scripts/render_report_diagrams.py`。字体默认使用微软雅黑；脚本只生成图片，不自动改写 Word。报告的图号与目录已在 Word 中更新。后续修改图的比例时，应同步调整 Word 内图片尺寸并重新更新目录。
+重绘：Windows 安装 Pillow 后执行 `python scripts/render_report_diagrams.py`。字体默认使用微软雅黑。随后安装 lxml 并执行 `python scripts/embed_report_svgs.py`，按图题将 SVG 和 PNG 回退图同步嵌入 Word。后续修改图的比例时，应同步调整 Word 内图片尺寸并重新更新目录。
 
 原图2-2用例图与功能列表重复，已移除；第2章后续界面图顺次重新编号。
