@@ -21,7 +21,7 @@ from referencing import Registry, Resource
 
 from services.media.plan import aligned_crop, interpolate_box, make_plan, seconds_to_frame
 from services.media.probe import MediaError, binary, digest_file, probe
-from services.media.render import render_jsonl, render_mp4
+from services.media.render import filter_file_options, render_jsonl, render_mp4
 from services.media.service import MediaService
 from services.model_adapter.adapter import MockAdapter
 from services.task_service.store import TaskError, TaskStore
@@ -51,6 +51,19 @@ def validate_contract(name, instance):
 
 
 class PlanTests(unittest.TestCase):
+    def test_filter_file_options_support_legacy_and_current_ffmpeg(self):
+        for help_text, expected in [
+            (b"-filter_script <filename>", ("-filter_script:v", "-filter_complex_script")),
+            (b"-filter <filter_graph>", ("-/filter:v", "-/filter_complex")),
+        ]:
+            filter_file_options.cache_clear()
+            with self.subTest(help_text=help_text), patch("services.media.render.subprocess.run") as run:
+                run.return_value.stdout = help_text
+                self.assertEqual(filter_file_options("ffmpeg"), expected)
+                self.assertEqual(filter_file_options("ffmpeg"), expected)
+                self.assertEqual(run.call_count, 1)
+        filter_file_options.cache_clear()
+
     def test_frozen_schema_examples(self):
         for schema in (ROOT / "contracts").glob("*.schema.json"):
             Draft202012Validator.check_schema(json.loads(schema.read_text()))
@@ -206,7 +219,7 @@ class MediaTests(unittest.TestCase):
         cancelled = threading.Event()
         cancelled.set()
         for settings, expected in [({"timeout": 0.1}, "render_timeout"), ({"cancel_event": cancelled}, "render_interrupted")]:
-            with self.subTest(code=expected), patch("services.media.render.binary", return_value=str(script)), self.assertRaises(MediaError) as error:
+            with self.subTest(code=expected), patch("services.media.render.binary", return_value=str(script)), patch("services.media.render.filter_file_options", return_value=("-filter_script:v", "-filter_complex_script")), self.assertRaises(MediaError) as error:
                 render_mp4(self.source, plan, self.root / "blocked.mp4", **settings)
             self.assertEqual(error.exception.code, expected)
 

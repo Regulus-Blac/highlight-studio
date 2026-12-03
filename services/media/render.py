@@ -1,12 +1,26 @@
 """Bounded-memory CPU reference renderer. No model imports and no shell commands."""
 
 import json
+from functools import lru_cache
 from pathlib import Path
 import subprocess
 import threading
 import time
 
 from services.media.probe import MediaError, binary, probe
+
+
+@lru_cache(maxsize=8)
+def filter_file_options(ffmpeg):
+    """Keep file-based graphs on both legacy and current FFmpeg builds."""
+    try:
+        help_text = subprocess.run([ffmpeg, "-hide_banner", "-h", "full"],
+                                   capture_output=True, timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        raise MediaError("media_tools_unavailable", "Could not inspect FFmpeg filter options") from error
+    if b"-filter_script" in help_text:
+        return "-filter_script:v", "-filter_complex_script"
+    return "-/filter:v", "-/filter_complex"
 
 
 def render_jsonl(result, plan, output):
@@ -22,6 +36,7 @@ def render_mp4(source, plan, output, *, timeout=900, cancel_event=None):
     if not plan["frame_crops"]:
         raise MediaError("no_enabled_segments", "An MP4 requires at least one enabled source frame")
     ffmpeg = binary("ffmpeg")
+    video_filter_option, audio_filter_option = filter_file_options(ffmpeg)
     meta, size = plan["metadata"], plan["output"]
     fps = f"{meta['fps_num']}/{meta['fps_den']}"
     segments = [s for s in plan["segments"] if s["enabled"]]
@@ -30,7 +45,7 @@ def render_mp4(source, plan, output, *, timeout=900, cancel_event=None):
     work = Path(output).parent
     (work / "select.ffscript").write_text(f"select='{selection}'", encoding="utf-8")
     common = [ffmpeg, "-v", "error", "-nostdin", "-threads", "1", "-filter_threads", "1", "-protocol_whitelist", "file,pipe"]
-    decode = [*common, "-noautorotate", "-i", str(source), "-map", "0:v:0", "-an", "-filter_script:v", str(work / "select.ffscript"), "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
+    decode = [*common, "-noautorotate", "-i", str(source), "-map", "0:v:0", "-an", video_filter_option, str(work / "select.ffscript"), "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
     encode = [*common, "-f", "rawvideo", "-pix_fmt", "rgb24", "-video_size", f"{size['width']}x{size['height']}", "-framerate", fps, "-i", "pipe:0"]
     if meta["has_audio"]:
         encode += ["-i", str(source)]
@@ -41,7 +56,7 @@ def render_mp4(source, plan, output, *, timeout=900, cancel_event=None):
             filters.append(f"[1:a:0]atrim=start={start:.12f}:end={end:.12f},asetpts=PTS-STARTPTS,apad,atrim=duration={end-start:.12f}[a{i}]")
         filters.append("".join(f"[a{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=0:a=1[a]")
         (work / "audio.ffscript").write_text(";\n".join(filters), encoding="utf-8")
-        encode += ["-filter_complex_threads", "1", "-filter_complex_script", str(work / "audio.ffscript"), "-map", "0:v:0", "-map", "[a]", "-c:a", "aac"]
+        encode += ["-filter_complex_threads", "1", audio_filter_option, str(work / "audio.ffscript"), "-map", "0:v:0", "-map", "[a]", "-c:a", "aac"]
     else:
         encode += ["-map", "0:v:0", "-an"]
     encode += ["-c:v", "libx264", "-threads", "1", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-t", str(plan["duration_seconds"]), "-movflags", "+faststart", "-f", "mp4", "-y", str(output)]
