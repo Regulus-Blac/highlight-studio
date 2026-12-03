@@ -9,6 +9,18 @@
     "mode": {"enum": ["mock", "real"]},
     "transport": {"const": "ssh"},
     "connection": {"enum": ["connecting", "connected", "unavailable"]},
-    "local_demo": {"type": "boolean"}
+    "local_demo": {"type": "boolean"},
+    "server_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "legacy_server_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "remote_config": {"type": "boolean"},
+    "connection_error": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": {
+          "code": {"type": "string"}, "message": {"type": "string"},
+          "fingerprint": {"type": "string", "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"}
+        }}
+      ]
+    }
   }
 }

@@ -1,2 +1,3 @@
 -r requirements-media.txt
 jsonschema>=4.18,<5
+-r requirements-demo.txt

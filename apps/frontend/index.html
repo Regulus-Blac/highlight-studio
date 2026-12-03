@@ -64,6 +64,28 @@
         <p class="compute-description">视频上传后自动分析，完成后可预览、调整片段并下载成片。</p>
         <div class="preparation-steps"><div><span>01</span><strong>上传视频</strong><small>提交选定素材与目标画幅</small></div><div><span>02</span><strong>发现高光</strong><small>按任务状态查看进展</small></div><div><span>03</span><strong>预览与下载</strong><small>调整高光并下载成片</small></div></div>
         <p class="helper" id="cloud-guide">正在检查云端服务。</p>
+        <div id="remote-config-panel" hidden>
+          <form id="remote-config-form" autocomplete="off">
+            <h3>服务器连接</h3>
+            <p class="helper">连接已经部署好分析服务的服务器。普通配置保存在本机，密码仅用于本次启动。</p>
+            <div class="remote-fields">
+              <label>服务器地址<input id="remote-host" name="host" required maxlength="253" placeholder="主机名或 IP 地址" spellcheck="false"></label>
+              <label>连接端口<input id="remote-port" name="ssh_port" type="number" required min="1" max="65535" step="1"></label>
+              <label>用户名<input id="remote-user" name="user" required maxlength="128" spellcheck="false"></label>
+              <label>登录方式<select id="remote-auth" name="auth_mode"><option value="password">密码登录</option><option value="key">本机已有密钥</option></select></label>
+              <label id="remote-password-row" class="remote-wide">密码<input id="remote-password" name="password" type="password" maxlength="4096" autocomplete="off" placeholder="首次连接或重启后输入，不会保存"></label>
+            </div>
+            <p id="remote-key-help" class="helper" hidden>使用本机已配置的 SSH 密钥。新服务器未配置密钥时，可改用密码登录。</p>
+            <details class="remote-advanced"><summary>高级设置</summary><div class="remote-fields">
+              <label class="remote-wide">项目部署目录<input id="remote-root" name="remote_root" required maxlength="4096" placeholder="例如 /root/highlight-studio" spellcheck="false"></label>
+              <label class="remote-wide">Python 路径<input id="remote-python" name="remote_python" required maxlength="4096" placeholder="例如 /root/miniconda3/bin/python" spellcheck="false"></label>
+            </div><p class="helper">沿用服务器已有的模型与运行环境；修改地址不会自动安装模型。</p></details>
+            <div class="remote-actions"><button type="submit" id="remote-save" class="button primary">保存并连接</button><button type="button" id="remote-reload" class="button secondary">重新读取配置</button></div>
+          </form>
+          <p id="remote-config-status" class="remote-status" role="status" aria-live="polite"></p>
+          <div id="remote-host-trust" class="remote-trust" hidden><strong>首次连接：请核对服务器指纹</strong><code id="remote-fingerprint"></code><p>与服务器提供方确认一致后，再继续登录。</p><button type="button" class="button secondary" id="remote-trust">信任此服务器并继续</button></div>
+        </div>
+        <p id="remote-config-unavailable" class="helper" hidden>请使用 Start-Demo.cmd 启动；若后台仍在运行旧版启动器，请先停止后重启。</p>
       </section>
       <section class="panel settings-panel"><div class="settings-heading"><span class="execution-icon">▣</span><div><h2>本机处理</h2><p class="helper">在自己的电脑上处理视频</p></div></div>
         <p class="compute-description">本机处理准备完成后，视频可保留在这台电脑上。</p>

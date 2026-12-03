@@ -87,3 +87,11 @@ HTTP 错误体保持原 `error.code/message`，执行错误使用 `code/message/
 该网关在同一回环地址上，以 `/demo/` 前缀将请求路由到独立本机模拟服务（例如 `/demo/api/v1/tasks`、`/demo/ready`），移除前缀后使用现有 v1 路由及完全相同的业务请求/响应。响应里的 `source_url` 和 artifact URL 仍是 v1 地址，前端根据任务的演示模式为原生媒体、Range 与下载请求加上前缀。这是本机网关的传输选路，不增加任务字段或模型能力。任务恢复时沿用记录的执行位置，不因远程连接状态改变选路。
 
 网关 `/health` 检查本机页面服务；未加前缀的 `/ready` 检查远程处理。远程未连接时，未加前缀的 model 返回 `available=false,mock=false`，ready 返回 503，业务请求返回 `503 remote_unavailable`；不会自动交给本机 Mock。`/demo/` 下始终保留真实的模拟标记和自己的任务库。
+
+## 网页配置当前服务器（2026-12-03）
+
+新版启动器的可选能力 `remote_config=true` 表示支持 `GET/POST /api/v1/remote-config`。普通后端及旧连接器不必实现此管理路由。GET 返回 `remote-config.schema.json`；POST 使用 `remote-config-request.schema.json`，提交完整普通配置与 revision，可选临时 password/trust_fingerprint。保存后返回普通配置响应并在后台连接，离线仍保存；响应与文件均不包含密码。旧 revision 返回409，字段无效400，传输中更换409，写文件失败500，继续使用 `error.code/message`。此控制接口只在本机同源访问，不向比赛/模型接口透传认证数据。
+
+`deployment.schema.json` 增加可选 `server_id`（64位摘要）、旧记录迁移目标 `legacy_server_id`、`remote_config` 和 nullable `connection_error`；错误包含面向操作者的 code/message，首次连接还包含需核对的 SHA256 fingerprint。原描述兼容。主机身份确认先于密码发送；已信任主机密钥改变时拒绝登录。
+
+真实客户端可使用 `/remote/{server_id}/` 传输前缀；网关在转发前以及取得传输锁后确认目标仍一致，否则返回 `409 configuration_changed`。移除前缀后路由、请求、响应与 Range 语义不变。前端依据记录的服务器身份为原生视频和下载选路，不能依据当前服务器把旧任务发往新目标；本机演示继续使用 `/demo/`。

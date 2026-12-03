@@ -8,7 +8,7 @@ const fixture=`
 import tempfile, threading, sys
 from scripts.start_demo import RemoteConnection, load_profile, make_server
 from services.model_adapter.adapter import MockAdapter
-def offline():
+def offline(*args):
     raise RuntimeError('Intentionally offline browser fixture')
 with tempfile.TemporaryDirectory() as directory:
     connection=RemoteConnection(load_profile())
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory() as directory:
   await old.goto(base);
   await expect(old.locator('#message-text')).toContainText('远程服务器未连接');
   await expect(old.locator('#task-state')).toContainText('任务恢复失败');
-  assert(oldRequests.includes(`/api/v1/tasks/${taskId}`));
+  assert(oldRequests.some(path=>path.endsWith(`/api/v1/tasks/${taskId}`)&&!path.startsWith('/demo/')));
   assert(!oldRequests.some(path=>path.includes(`/demo/api/v1/tasks/${taskId}`)));
   await old.locator('#debug-mode').click();
   await expect(old.locator('#file-summary')).toHaveText('选择视频后即可开始');

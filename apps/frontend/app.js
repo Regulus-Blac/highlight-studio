@@ -11,10 +11,17 @@ let taskTimer, exportTimer, playbackAnimation, timelinePointerId=null;
 const localHost = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
 let deployment = {location:'local'};
 let serviceInfo={remote:null,demo:null},serviceTimer,checkingService=false;
+let remoteSettings=null,configSaving=false,configNotice='',configNoticeError=false;
 const remoteService = () => deployment.location === 'remote';
 const localDemo = () => deployment.local_demo===true&&execution==='debug';
 const cloudReady = () => deployment.local_demo===true?!!serviceInfo.remote?.ready:remoteService()&&state.ready;
-function servicePath(path,backend=null){return deployment.local_demo===true&&path!=='/api/v1/deployment'&&(backend==='demo'||backend===null&&localDemo())?'/demo'+path:path;}
+function servicePath(path,backend=null){
+  if(deployment.local_demo!==true||['/api/v1/deployment','/api/v1/remote-config'].includes(path))return path;
+  if(backend==='demo'||backend===null&&localDemo())return '/demo'+path;
+  const target=backend==='remote'?deployment.server_id:state.record?.serverId||state.pending?.serverId||deployment.server_id;
+  return target?`/remote/${target}${path}`:path;
+}
+function recordAvailable(record){return !record||record.execution==='debug'||!record.serverId||!deployment.server_id||record.serverId===deployment.server_id;}
 function useActiveService(){if(deployment.local_demo===true){const info=localDemo()?serviceInfo.demo:serviceInfo.remote;state.model=info?.model||null;state.ready=!!info?.ready;}}
 function renderService(){
   useActiveService();const model=state.model;
@@ -28,9 +35,9 @@ function renderService(){
 }
 const canRestartTask = () => ['failed','cancelled'].includes(state.task?.status);
 const needsNewSource = () => state.task?.status==='failed'&&['invalid_media','unsupported_media','unsupported_media_profile','source_changed'].includes(state.task.error?.code);
-const inputsLocked = () => state.busy||!!state.pending||!!state.task&&!canRestartTask();
+const inputsLocked = () => configSaving||state.busy||!!state.pending||!!state.task&&!canRestartTask();
 function canProcess(){
-  if(!localHost||!state.ready||!state.model)return false;
+  if(!localHost||!state.ready||!state.model||!recordAvailable(state.record))return false;
   if(remoteService())return execution==='debug'?state.model.mock===true:execution==='cloud'&&state.model.mock===false;
   return execution==='debug'?state.model.mock===true:execution==='local'&&state.model.mock===false;
 }
@@ -60,7 +67,7 @@ function renderExecution(){
   $('privacy-copy').textContent=execution==='cloud'?'素材加密传输，专注每一段精彩。':'视频在这台电脑上处理。';
   $('analysis-step-copy').textContent=execution==='debug'?'体验片段生成流程':'分析片段与推荐构图';
   $('mode-notice').parentElement.hidden=!state.model?.mock;
-  $('cloud-guide').textContent=remoteReady?'服务已配置，直接选择视频开始即可。':'远程服务器未连接。更新保存的服务器配置后，可点击重新检查连接。';
+  $('cloud-guide').textContent=remoteReady?'服务已配置，直接选择视频开始即可。':'远程服务器未连接，可在下面保存连接信息后重试。';
   $('storage-guide').textContent='任务记录保存在当前浏览器，可随时返回继续编辑。';
 }
 
@@ -85,7 +92,7 @@ function connectSource(path){
 function size(value){ return value>=1048576?`${(value/1048576).toFixed(1)} MiB`:`${(value/1024).toFixed(1)} KiB`; }
 function message(text){ $('message-text').textContent=text; $('global-message').hidden=false; }
 function clearMessage(){ $('global-message').hidden=true; }
-const errors = {remote_unavailable:'远程服务器未连接。可稍后重新检查连接，或新建本机演示任务。',network_error:'服务连接中断，请检查网络后重试。',model_unavailable:'分析服务尚未就绪，请稍后重试。',runner_unavailable:'分析服务暂不可用，请稍后重试。',media_tools_unavailable:'预览与导出服务暂不可用，请稍后重试。',mock_media_disabled:'当前演示模式不生成高光或成片。',mock_export_disabled:'当前演示模式不提供文件导出。',unsupported_media:'此媒体测试版本支持不超过 10 分钟、4K、120 fps 的单视频流素材。',unsupported_media_profile:'这段视频的旋转信息、像素比例或音轨起点暂不受支持。请重新选择视频，或重新导出后再导入。',invalid_media:'视频文件无法读取，可能不完整或已损坏。请确认原视频能正常播放后重新选择。',request_too_large:'视频超过服务允许的文件大小，请选择较小文件。',inference_failed:'视频分析失败，请稍后重试或更换视频。',worker_interrupted:'上次处理被中断，可重新创建任务。',no_enabled_segments:'没有选中的高光帧，可改为导出 JSONL。',export_active:'当前已有导出任务，请等待完成后重试。',invalid_segments:'片段时间必须在视频范围内，按原视频顺序排列且不能重叠。'};
+const errors = {configuration_changed:'服务器配置已改变，请重新读取配置，或切回原服务器后查看旧任务。',connection_busy:'正在传输文件，请完成后再更换服务器。',configuration_save_failed:'本机配置保存失败，请检查运行目录的写入权限。',password_required:'请输入本次连接使用的密码。',remote_unavailable:'远程服务器未连接。可稍后重新检查连接，或新建本机演示任务。',network_error:'服务连接中断，请检查网络后重试。',model_unavailable:'分析服务尚未就绪，请稍后重试。',runner_unavailable:'分析服务暂不可用，请稍后重试。',media_tools_unavailable:'预览与导出服务暂不可用，请稍后重试。',mock_media_disabled:'当前演示模式不生成高光或成片。',mock_export_disabled:'当前演示模式不提供文件导出。',unsupported_media:'此媒体测试版本支持不超过 10 分钟、4K、120 fps 的单视频流素材。',unsupported_media_profile:'这段视频的旋转信息、像素比例或音轨起点暂不受支持。请重新选择视频，或重新导出后再导入。',invalid_media:'视频文件无法读取，可能不完整或已损坏。请确认原视频能正常播放后重新选择。',request_too_large:'视频超过服务允许的文件大小，请选择较小文件。',inference_failed:'视频分析失败，请稍后重试或更换视频。',worker_interrupted:'上次处理被中断，可重新创建任务。',no_enabled_segments:'没有选中的高光帧，可改为导出 JSONL。',export_active:'当前已有导出任务，请等待完成后重试。',invalid_segments:'片段时间必须在视频范围内，按原视频顺序排列且不能重叠。'};
 function describe(error){ const code=error.code||'network_error'; return errors[code]||'操作未完成，请稍后重试。'; }
 function safePath(path){ const url=new URL(path,location.origin); if(url.origin!==location.origin||!url.pathname.startsWith('/api/v1/')) throw new Error('服务返回了非本机资源地址'); return new URL(servicePath(url.pathname+url.search),location.origin).href; }
 async function api(path, options={},backend=null){
@@ -101,12 +108,12 @@ function persist(){
   try{localStorage.setItem(STORE,JSON.stringify({records:state.records.slice(0,20),activeId:state.record?.id||null,pending:state.pending}));}
   catch{message('浏览器无法保存任务记录，刷新前请保留当前页面。');}
 }
-function saveRecord(){if(state.record){ const index=state.records.findIndex(r=>r.id===state.record.id); if(index>=0)state.records[index]={...state.record};else state.records.unshift({...state.record}); state.records=state.records.slice(0,20); }persist();renderHistory();}
+function saveRecord(){if(state.record){if(state.record.execution==='cloud'&&!state.record.serverId&&deployment.server_id)state.record.serverId=deployment.server_id; const index=state.records.findIndex(r=>r.id===state.record.id&&r.serverId===state.record.serverId); if(index>=0)state.records[index]={...state.record};else state.records.unshift({...state.record}); state.records=state.records.slice(0,20); }persist();renderHistory();}
 function view(name){for(const el of document.querySelectorAll('.view')) el.hidden=el.id!==`${name}-view`;for(const el of document.querySelectorAll('[data-view]')){el.classList.toggle('active',el.dataset.view===name);el.setAttribute('aria-current',el.dataset.view===name?'page':'false');}$('page-name').textContent={editor:'剪辑工作台',history:'任务记录',settings:'使用设置'}[name];}
 function renderHistory(){
   $('history-count').textContent=String(state.records.length); const list=$('history-list');list.replaceChildren();
   if(!state.records.length){const empty=document.createElement('div');empty.className='panel empty-list';empty.textContent='还没有任务。导入第一段视频，开始创作。';list.append(empty);return;}
-  for(const r of state.records){const b=document.createElement('button');b.className='history-card';const info=document.createElement('div'),title=document.createElement('strong'),sub=document.createElement('small'),badge=document.createElement('span');title.textContent=r.fileName;sub.textContent=`${r.ratio.join(':')} · ${new Date(r.created).toLocaleString('zh-CN')}`;badge.textContent=names[r.status]||'继续查看';info.append(title,sub);b.append(info,badge);b.disabled=state.busy;b.onclick=()=>{if(state.dirty&&!confirm('切换任务会舍弃尚未应用的片段调整，是否继续？'))return;restore(r);};list.append(b);}
+  for(const [index,r] of state.records.entries()){const b=document.createElement('button');b.className='history-card';b.dataset.recordIndex=index;const info=document.createElement('div'),title=document.createElement('strong'),sub=document.createElement('small'),badge=document.createElement('span');title.textContent=r.fileName;sub.textContent=`${r.ratio.join(':')} · ${new Date(r.created).toLocaleString('zh-CN')}`;badge.textContent=recordAvailable(r)?names[r.status]||'继续查看':'其他服务器';info.append(title,sub);b.append(info,badge);b.disabled=configSaving||state.busy||!recordAvailable(r);b.title=recordAvailable(r)?'':'切回原服务器后可继续查看此任务';b.onclick=()=>{if(state.dirty&&!confirm('切换任务会舍弃尚未应用的片段调整，是否继续？'))return;restore(r);};list.append(b);}
 }
 function reset(){
   ++state.epoch;clearTimeout(taskTimer);clearTimeout(exportTimer);$('video').pause();if(state.url)URL.revokeObjectURL(state.url);$('video').removeAttribute('src');$('video').load();
@@ -114,38 +121,40 @@ function reset(){
   $('video').hidden=true;$('empty-state').hidden=false;$('video-caption').hidden=true;$('crop-canvas').hidden=true;$('crop-placeholder').hidden=true;$('file-input').value='';$('video-meta').textContent='尚未导入素材';$('file-summary').textContent='选择视频后即可开始';$('task-state').textContent='等待导入视频';$('task-state').classList.remove('busy');$('export-state').textContent='';$('export-state').classList.remove('busy');$('download').hidden=true;$('upload-progress').hidden=true;$('playhead').textContent='00:00.00';$('resume-task').hidden=true;$('source-view').classList.add('selected');$('crop-view').classList.remove('selected');$('source-view').setAttribute('aria-pressed','true');$('crop-view').setAttribute('aria-pressed','false');clearMessage();renderPlan();renderControls();persist();view('editor');
 }
 function renderControls(){
+  const busy=state.busy||configSaving;
   renderService();
   renderExecution();
+  renderRemoteSettings();
   const locked=inputsLocked();
   $('start-analysis').disabled=!state.file||locked||needsNewSource()||!canProcess();
-  $('choose-file').disabled=locked; $('new-project').disabled=state.busy;
+  $('choose-file').disabled=locked; $('new-project').disabled=busy;
   $('choose-file').textContent=canRestartTask()?'＋ 重新选择视频':'＋ 选择视频';
   $('replace-file').hidden=!state.file&&!canRestartTask();$('replace-file').disabled=locked;
-  $('resume-task').disabled=state.busy;
-  document.querySelectorAll('.history-card').forEach(b=>b.disabled=state.busy);
+  $('resume-task').disabled=busy;
+  document.querySelectorAll('.history-card').forEach(b=>b.disabled=busy||!recordAvailable(state.records[Number(b.dataset.recordIndex)]));
   $('start-analysis').textContent=needsNewSource()?'请重新选择视频':execution==='debug'?'✦ 体验分析':canProcess()?'✦ 开始分析':'服务暂不可用';
   document.querySelectorAll('[data-ratio]').forEach(b=>{b.disabled=locked;const chosen=b.dataset.ratio===state.ratio.join(',');b.classList.toggle('selected',chosen);b.setAttribute('aria-pressed',String(chosen));});
   $('export-ratio').textContent=state.ratio.join(':');
   $('cancel-task').hidden=state.task?.status!=='queued';$('retry-task').hidden=needsNewSource()||!canRestartTask()&&!state.pending;
-  $('retry-task').disabled=state.busy||!canProcess();$('crop-view').disabled=!state.plan?.frame_crops.length;
+  $('retry-task').disabled=busy||!canProcess();$('crop-view').disabled=!state.plan?.frame_crops.length;
   $('prev-frame').disabled=$('next-frame').disabled=!state.plan;
   $('play-toggle').disabled=$('seek-video').disabled=!$('video').getAttribute('src');
   const exportActive=state.exporting&&ACTIVE.has(state.exporting.status);
   const pendingExport=!!state.record?.pendingExport;
-  $('export-format').disabled=!!exportActive||state.busy||pendingExport;
+  $('export-format').disabled=!!exportActive||busy||pendingExport;
   let selected=state.plan?.segments||[];
   if(state.dirty){try{selected=readEdits();}catch{}}
   const enabled=selected.filter(s=>s.enabled),empty=!enabled.length;
   $('export-count').textContent=state.plan?`${enabled.length} 段`:'—';
   $('export-duration').textContent=state.plan?`${(enabled.reduce((sum,s)=>sum+s.end_frame_exclusive-s.start_frame,0)*state.plan.metadata.fps_den/state.plan.metadata.fps_num).toFixed(2)} 秒`:'—';
   $('export-resolution').textContent=state.dirty?'应用后确定':state.plan?.output?`${state.plan.output.width} × ${state.plan.output.height}`:'—';
-  $('export-button').disabled=!state.plan||state.busy||!!exportActive||(!pendingExport&&$('export-format').value==='mp4'&&empty);
+  $('export-button').disabled=!state.plan||busy||!!exportActive||(!pendingExport&&$('export-format').value==='mp4'&&empty);
   $('export-button').textContent=pendingExport?'↻ 重试上次导出':$('export-format').value==='mp4'?'↓ 拼接导出已选片段':'↓ 导出已选片段 JSONL';
   $('export-hint').textContent=basicMock()?'当前演示不生成高光或成片。':pendingExport?'上次创建结果尚未确认。点击重试将继续同一份导出，不会重复创建。':!state.plan?'完成分析和预览后即可导出。':empty?'请勾选要拼接的片段，或点击片段旁的「单独导出」。空选择仍可导出 JSONL。':'按原视频顺序拼接，导出前自动应用调整；文件生成后自动下载，也可点击下载按钮重试。';
   for(const [id,on] of [['step-import',!state.task],['step-analyze',!!state.task&&state.task.status!=='succeeded'],['step-export',state.task?.status==='succeeded']])$(id).classList.toggle('current',on);
-  $('reset-segments').disabled=!state.plan||state.busy||!!exportActive||pendingExport;$('apply-edits').disabled=!state.dirty||state.busy||!!exportActive||pendingExport;
-  document.querySelectorAll('.segment-row input').forEach(el=>el.disabled=state.busy||!!exportActive||pendingExport);
-  document.querySelectorAll('.segment-export').forEach(el=>el.disabled=!state.record||state.busy||!!exportActive||pendingExport);
+  $('reset-segments').disabled=!state.plan||busy||!!exportActive||pendingExport;$('apply-edits').disabled=!state.dirty||busy||!!exportActive||pendingExport;
+  document.querySelectorAll('.segment-row input').forEach(el=>el.disabled=busy||!!exportActive||pendingExport);
+  document.querySelectorAll('.segment-export').forEach(el=>el.disabled=!state.record||busy||!!exportActive||pendingExport);
 }
 async function checkService(){
   if(checkingService)return;checkingService=true;clearTimeout(serviceTimer);
@@ -165,7 +174,7 @@ async function checkService(){
     $('mode-notice').textContent=describe(error);$('settings-ready').textContent='连接失败';
     $('mode-explanation').textContent='暂时无法连接服务，请重新检查连接。';
   }
-  checkingService=false;renderControls();
+  checkingService=false;renderControls();renderHistory();
   if(deployment.connection==='connecting')serviceTimer=setTimeout(checkService,2000);
 }
 async function refreshService(){if(deployment.local_demo===true){try{await post('/api/v1/deployment',{});}catch{}}await checkService();}
@@ -184,13 +193,14 @@ function upload(file){return new Promise((resolve,reject)=>{
   xhr.onerror=xhr.ontimeout=()=>reject(Object.assign(new Error('导入连接中断'),{code:'network_error'}));xhr.send(file);
 });}
 async function start(){
-  if(state.busy||needsNewSource()||!canProcess())return;state.busy=true;clearMessage();renderControls();renderHistory();
+  if(state.pending&&!recordAvailable(state.pending)){message(errors.configuration_changed);return;}
+  if(configSaving||state.busy||needsNewSource()||!canProcess())return;const processingServerId=state.pending?.serverId||state.record?.serverId||deployment.server_id;state.busy=true;clearMessage();renderControls();renderHistory();
   try{
     if(!state.pending){let uploadId=state.record?.uploadId;if(!uploadId){if(!state.file)throw new Error('请先选择视频');$('upload-progress').hidden=false;const result=await upload(state.file);uploadId=result.upload_id;}
-      state.pending={execution,uploadId,ratio:[...state.ratio],fileName:state.file?.name||state.record.fileName,key:uid()};persist();}
+      state.pending={execution,serverId:execution==='cloud'?processingServerId:undefined,uploadId,ratio:[...state.ratio],fileName:state.file?.name||state.record.fileName,key:uid()};persist();}
     $('upload-progress').hidden=true;$('task-state').textContent='正在创建分析任务…';
     const pending=state.pending;const task=await post('/api/v1/tasks',{api_version:'1',upload_id:pending.uploadId,target_ratio:pending.ratio},pending.key);
-    state.record={execution:pending.execution||execution,id:task.task_id,uploadId:pending.uploadId,fileName:pending.fileName,ratio:pending.ratio,created:task.created_at,status:task.status};state.pending=null;state.plan=null;state.exporting=null;state.dirty=false;state.record.edits=null;saveRecord();renderPlan();state.busy=false;handleTask(task);pollTask(state.epoch);
+    state.record={execution:pending.execution||execution,serverId:pending.serverId,id:task.task_id,uploadId:pending.uploadId,fileName:pending.fileName,ratio:pending.ratio,created:task.created_at,status:task.status};state.pending=null;state.plan=null;state.exporting=null;state.dirty=false;state.record.edits=null;saveRecord();renderPlan();state.busy=false;handleTask(task);pollTask(state.epoch);
   }catch(error){message(describe(error));$('task-state').textContent=state.pending?'任务创建未确认，重试将复用同一请求。':'导入未完成，可重新开始。';}
   finally{state.busy=false;$('upload-progress').hidden=true;renderControls();renderHistory();}
 }
@@ -251,7 +261,7 @@ async function saveEdits(edits,epoch){
   saveRecord();renderPlan();drawCrop();return true;
 }
 async function applyEdits(resetToSuggested=false){
-  if(!state.plan||state.busy||state.record?.pendingExport||ACTIVE.has(state.exporting?.status))return;
+  if(configSaving||!state.plan||state.busy||state.record?.pendingExport||ACTIVE.has(state.exporting?.status))return;
   const epoch=state.epoch;state.busy=true;renderControls();clearMessage();
   try{await saveEdits(resetToSuggested?state.plan.suggestions.map(s=>({...s})):readEdits(),epoch);}
   catch(error){if(epoch===state.epoch)message(describe(error));}
@@ -304,7 +314,7 @@ function exportContext(suggestionId,segments,format){
   return {kind:single?'single':'selection',suggestionId,label,filename:`${source}-${single?label:`高光拼接-${segments.filter(s=>s.enabled).length}段`}.${format}`};
 }
 async function createExport(suggestionId=null){
-  if(!state.plan||!state.record||state.busy||ACTIVE.has(state.exporting?.status))return;
+  if(configSaving||!state.plan||!state.record||state.busy||ACTIVE.has(state.exporting?.status))return;
   const epoch=state.epoch;state.busy=true;renderControls();clearMessage();
   try{
     let pending=state.record.pendingExport;
@@ -346,6 +356,8 @@ async function pollExport(epoch){
   exportTimer=setTimeout(async()=>{try{const item=await api(`/api/v1/exports/${id}`);if(epoch!==state.epoch||state.exporting?.export_id!==id)return;handleExport(item);pollExport(epoch);}catch(error){if(epoch!==state.epoch||state.exporting?.export_id!==id)return;message(describe(error));$('export-state').textContent='导出状态连接中断，点击「重新连接任务」恢复。';$('resume-task').hidden=false;}},1500);
 }
 async function restore(record){
+  if(configSaving)return;
+  if(!recordAvailable(record)){message(errors.configuration_changed);return;}
   reset();view('editor');execution=record.execution||'debug';state.record={...record};state.ratio=[...record.ratio];state.busy=true;renderControls();const epoch=state.epoch;
   $('file-summary').textContent=record.fileName;$('task-state').textContent='正在恢复任务…';
   try{const task=await api(`/api/v1/tasks/${record.id}`);if(epoch!==state.epoch)return;handleTask(task);if(task.status==='succeeded')await loadPlan(epoch);else pollTask(epoch);
@@ -392,11 +404,64 @@ $('video').addEventListener('loadedmetadata',()=>{$('seek-video').max=String($('
 $('video').addEventListener('error',()=>{if($('video').getAttribute('src'))message('浏览器暂时无法预览此视频，可能是编码不兼容或文件不完整。可以尝试提交分析，或重新选择视频。');});
 $('video').addEventListener('timeupdate',drawCrop);$('video').addEventListener('seeked',drawCrop);
 window.addEventListener('beforeunload',e=>{if(state.busy||state.dirty){e.preventDefault();e.returnValue='';}});
+
+function configLocked(){return configSaving||state.busy||!!state.pending||ACTIVE.has(state.exporting?.status)||!!state.record?.pendingExport;}
+function configStatus(text,error=false){configNotice=text;configNoticeError=error;$('remote-config-status').textContent=text;$('remote-config-status').classList.toggle('error',error);}
+function renderRemoteSettings(){
+  const supported=deployment.remote_config===true;
+  $('remote-config-panel').hidden=!supported;$('remote-config-unavailable').hidden=supported;
+  const locked=configLocked();
+  for(const field of $('remote-config-form').querySelectorAll('input,select,button'))field.disabled=locked;
+  $('remote-trust').disabled=locked;
+  $('remote-password-row').hidden=$('remote-auth').value!=='password';
+  $('remote-key-help').hidden=$('remote-auth').value!=='key';
+  const issue=deployment.connection_error;
+  $('remote-host-trust').hidden=!supported||issue?.code!=='host_confirmation_required';
+  $('remote-fingerprint').textContent=issue?.fingerprint||'';
+  if(supported&&!configSaving){
+    const status=configNoticeError?configNotice:issue?.message||(deployment.connection==='connecting'?'配置已保存，正在连接服务器…':deployment.connection==='connected'?'连接已建立；分析服务是否可用以服务状态为准。':configNotice||'配置保存在本机，修改后点击保存并连接。');
+    $('remote-config-status').textContent=locked?'请先完成当前提交、上传或导出操作，再修改服务器配置。':status;
+    $('remote-config-status').classList.toggle('error',configNoticeError||!!issue);
+  }
+}
+async function loadRemoteSettings(){
+  if(deployment.remote_config!==true){renderRemoteSettings();return;}
+  try{
+    remoteSettings=await api('/api/v1/remote-config');const c=remoteSettings.config;
+    for(const [field,id] of Object.entries({host:'remote-host',ssh_port:'remote-port',user:'remote-user',auth_mode:'remote-auth',remote_root:'remote-root',remote_python:'remote-python'}))$(id).value=c[field];
+    $('remote-password').value='';configNotice='';configNoticeError=false;renderRemoteSettings();
+  }catch(error){configStatus(describe(error),true);}
+}
+async function saveRemoteSettings(trust=false){
+  if(configLocked()||!remoteSettings)return;
+  if(!$('remote-config-form').checkValidity()){$('remote-config-form details').open=true;$('remote-config-form').reportValidity();return;}
+  if(!trust&&(state.file||state.task||state.dirty)&&!confirm('保存连接会退出当前剪辑工作区；已创建的任务记录仍会保留。是否继续？'))return;
+  const config={host:$('remote-host').value.trim(),ssh_port:Number($('remote-port').value),user:$('remote-user').value.trim(),auth_mode:$('remote-auth').value,remote_root:$('remote-root').value.trim(),remote_python:$('remote-python').value.trim()};
+  const body={api_version:'1',config,revision:remoteSettings.revision};
+  if(config.auth_mode==='password')body.password=$('remote-password').value;
+  if(trust)body.trust_fingerprint=deployment.connection_error?.fingerprint;
+  configSaving=true;configStatus('正在保存连接配置…');renderControls();
+  try{
+    const result=await post('/api/v1/remote-config',body);
+    reset();view('settings');execution='debug';remoteSettings=result;configNotice='配置已保存，正在尝试连接。';
+    while(checkingService)await new Promise(resolve=>setTimeout(resolve,25));
+    await checkService();
+  }catch(error){configStatus(error.code==='invalid_request'?'请检查服务器地址、端口、用户名和高级设置。':describe(error),true);}
+  finally{delete body.password;$('remote-password').value='';configSaving=false;renderControls();}
+}
+$('remote-config-form').onsubmit=event=>{event.preventDefault();saveRemoteSettings();};
+$('remote-auth').onchange=()=>{$('remote-password').value='';renderRemoteSettings();};
+$('remote-reload').onclick=loadRemoteSettings;
+$('remote-trust').onclick=()=>saveRemoteSettings(true);
+
 async function init(){
   try{deployment=await api('/api/v1/deployment');if(remoteService())STORE+=`.remote.${deployment.mode==='real'?'real':'mock'}`;}catch{}
   let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE)||'null');if(saved&&Array.isArray(saved.records))state.records=saved.records.filter(r=>/^[a-f0-9]{32}$/.test(r.id)&&Array.isArray(r.ratio)&&typeof r.fileName==='string').slice(0,20);}catch{message('本地任务记录无法读取，将开启新的工作区。');}
-  renderHistory();await checkService();const active=state.records.find(r=>r.id===saved?.activeId);
-  if(saved?.pending){execution=saved.pending.execution||'debug';state.pending=saved.pending;state.ratio=saved.pending.ratio;$('file-summary').textContent=saved.pending.fileName;$('task-state').textContent='有待确认的创建请求，点击重试继续。';renderControls();}
+  for(const record of state.records)if(record.execution==='cloud'&&!record.serverId&&deployment.server_id)record.serverId=deployment.legacy_server_id||deployment.server_id;
+  if(saved?.pending&&saved.pending.execution==='cloud'&&!saved.pending.serverId)saved.pending.serverId=deployment.legacy_server_id||deployment.server_id;
+  renderHistory();await checkService();await loadRemoteSettings();const active=state.records.find(r=>r.id===saved?.activeId);
+  if(saved?.pending&&!recordAvailable(saved.pending)){message(errors.configuration_changed);}
+  else if(saved?.pending){execution=saved.pending.execution||'debug';state.pending=saved.pending;state.ratio=saved.pending.ratio;$('file-summary').textContent=saved.pending.fileName;$('task-state').textContent='有待确认的创建请求，点击重试继续。';renderControls();}
   else if(active)await restore(active);
   if('requestVideoFrameCallback'in $('video'))$('video').requestVideoFrameCallback(videoFrame);
 }

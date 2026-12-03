@@ -1,6 +1,6 @@
 # Highlight Studio · 视频高光剪辑课程项目
 
-更新：2026-11-27。ABDE共同维护大学生示例项目，A/B本阶段不再训练模型。当前使用固定F1新视频推理配方；重点完善启动、网页使用和演示，不建设商用多用户平台。
+更新：2026-12-03。ABDE共同维护大学生示例项目，A/B本阶段不再训练模型。当前使用固定F1新视频推理配方；重点完善启动、网页使用和演示，不建设商用多用户平台。
 
 [当前能力/限制](docs/STATUS_20261125.md) · [ABDE最终改进分工计划](docs/FINAL_IMPROVEMENTS_PLAN_20261125.md) · [真实演示启动](docs/demo-runbook.md) · [文档更正清单](docs/DOCS_RECONCILIATION_20261125.md)
 
@@ -21,7 +21,7 @@ python -m apps.backend.server --port 8001 --runtime runtime/local-demo --adapter
 
 ## 真实F1演示：连接已有GPU部署
 
-已保存服务器连接的电脑可双击 `Start-Demo.cmd`、运行 `Start-Demo.ps1` 或 `python scripts/start_demo.py`。配置位于 [config/demo.json](config/demo.json)，认证使用本机 OpenSSH 密钥，不需要每次填写地址。更换服务器时更新配置；该文件中的地址不保证长期在线。
+双击 `Start-Demo.cmd`、运行 `Start-Demo.ps1` 或 `python scripts/start_demo.py`，进入网页“使用设置 → 服务器连接”，即可修改当前服务器。支持密码登录和本机已有 SSH 密钥，“高级设置”可修改项目部署目录及 Python 路径。初始值来自 [config/demo.json](config/demo.json)，网页保存的普通配置位于被忽略的 `runtime/gpu-demo/local/connection.json`，不进入 Git；密码只在本次启动期间保留，重启后重新输入。首次启用此更新需重启旧版后台启动器，密码连接需先安装 `requirements-demo.txt`。详见[配置功能初稿](docs/changes/2026-12-03-remote-configuration.md)。
 
 **服务器无法连接也能启动网页。** 启动器先打开本机页面，在后台尝试远程连接；连接中或不可用时，“云端处理”置灰，仍可导入预览并体验本机演示。安装了 CPU 媒体依赖和 FFmpeg/FFprobe 时可模拟片段及导出，否则使用空结果演示，不进行真实分析。服务器恢复或更新配置后，点击页面右上角“重新检查连接”即可重连，无需重启网页。详见[离线启动说明](docs/changes/2026-11-27-offline-startup.md)。
 

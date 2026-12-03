@@ -44,7 +44,7 @@ class OfflineStartupTests(unittest.TestCase):
     def test_page_is_available_while_connection_is_pending(self):
         entered, release = threading.Event(), threading.Event()
         connection = RemoteConnection(load_profile())
-        def slow_connect():
+        def slow_connect(*args):
             entered.set(); release.wait(5)
         with patch.object(connection, '_connect', side_effect=slow_connect), gateway(connection) as base:
             connection.connect(); self.assertTrue(entered.wait(1))
@@ -97,7 +97,7 @@ class OfflineStartupTests(unittest.TestCase):
         upstream = ThreadingHTTPServer(('127.0.0.1', 0), Upstream)
         thread = threading.Thread(target=upstream.serve_forever, daemon=True); thread.start()
         connection = RemoteConnection(load_profile())
-        def relay():
+        def relay(*args):
             return subprocess.Popen([sys.executable, 'scripts/ssh_http_relay.py', '--port', str(upstream.server_port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         try:
             with gateway(connection) as base:
