@@ -1,12 +1,11 @@
 """Reference-inspired report layouts; domain content belongs to Highlight Studio."""
 def build(C):
- c=C('01-progress','',600)
- # Reference mind-map: central subject, compact milestone branches.
- c.box(80,270,320,100,'Highlight Studio\n产品开发进度',fill='#dce6f3')
- entries=[(120,'10月23日','模型方案归档、建立产品仓库'),(215,'11月5—6日','GPU 分析及双画幅导出验收'),(310,'11月26日','单段与拼接导出、媒体预览'),(405,'11月27日','本机优先启动、离线模拟'),(500,'12月3日','网页配置服务器连接')]
- c.line([(400,320),(500,320)],arrow=False);c.line([(500,155),(500,535)],arrow=False)
+ c=C('01-progress','',650)
+ c.mapnode(70,300,300,100,'产品开发\n关键节点')
+ entries=[(125,'10月23日','模型归档与建立仓库'),(225,'11月5—6日','真实分析与双画幅验收'),(325,'11月26日','单段与拼接视频导出'),(425,'11月27日','本机优先、离线可演示'),(525,'12月3日','网页配置服务器连接')]
  for y,date,t in entries:
-  c.line([(500,y+35),(600,y+35)],arrow=False);c.box(600,y,220,70,date,fill='#c9e4fa');c.line([(820,y+35),(880,y+35)],arrow=False);c.text(900,y+20,t,26)
+  c.curve(370,350,600,y+30);c.mapnode(600,y,240,60,date,1)
+  c.curve(840,y+30,970,y+30);c.mapnode(970,y,460,60,t,2,dot='#20a7d5')
  c.save()
 
  c=C('02-activity','',1100)
@@ -28,21 +27,15 @@ def build(C):
  c.line([(400,940),(400,1027),(550,1027)]);c.line([(1080,940),(1080,1027),(880,1027)])
  c.save()
 
- c=C('04-architecture','',820)
- # Component hierarchy borrows the compact, balanced branches of reference maps.
- c.box(560,120,380,80,'浏览器工作台',fill='#dce6f3')
- c.box(500,285,500,85,'本机启动器与路由代理',fill='#c9e4fa')
- c.line([(750,200),(750,285)],'同源 HTTP')
- c.box(120,490,500,80,'本机媒体模拟服务',fill='#c9e4fa')
- c.box(880,490,500,80,'远程真实分析服务',fill='#c9e4fa')
- c.line([(600,370),(600,425),(370,425),(370,490)])
- c.line([(900,370),(900,425),(1130,425),(1130,490)])
- c.text(150,600,'固定规则选段 → 预览与视频导出',25)
- c.text(910,600,'GPU 模型选段与构图 → 视频导出',25)
- c.text(160,660,'SQLite 任务记录 / FFmpeg',25)
- c.text(925,660,'SQLite / F1 模型 / FFmpeg',25)
- c.text(180,735,'不需要 GPU · 模拟结果',24)
- c.text(930,735,'SSH 连接 · 真实分析结果',24);c.save()
+ c=C('04-architecture','',800)
+ c.mapnode(60,365,320,125,'Highlight Studio\n高光剪辑工作台')
+ branches=[(165,'浏览器前端',['素材导入与画面预览','片段选择与时间调整','成片下载与任务记录'],'#19a9d2'),(405,'本机启动服务',['网页服务与路由代理','离线媒体模拟处理','服务器连接与配置'],'#efa914'),(645,'远程分析服务',['GPU 模型选段与构图','任务持久化与状态查询','FFmpeg 视频处理'],'#59ba65')]
+ for y,title,leaves,color in branches:
+  c.curve(380,427,565,y+32)
+  c.mapnode(565,y,260,65,title,1,dot='#f46d62')
+  for k,t in enumerate(leaves):
+   yy=y-60+k*75;c.curve(825,y+32,980,yy+25);c.mapnode(980,yy,460,50,t,2,dot=color)
+ c.save()
 
  c=C('05-classes','',780)
  def cls(x,y,w,name,attrs,methods):
@@ -73,7 +66,7 @@ def build(C):
  c=C('07-frames','',650)
  c.text(50,150,'原片帧号',27);c.text(50,330,'连续片段',27);c.text(50,510,'成片帧号',27)
  for i,t in enumerate(['10','11','12','30','31']):
-  x=350+i*210;c.box(x,130,145,85,t,fill='#c9e4fa');c.box(x,490,145,85,str(i),fill='#c9e4fa');c.line([(x+72,215),(x+72,310)])
+  x=350+i*210;c.box(x,130,145,85,t,fill='#ffffff');c.box(x,490,145,85,str(i),fill='#ffffff');c.line([(x+72,215),(x+72,310)])
  c.box(330,310,605,90,'[10, 13) ：保留 3 帧');c.box(960,310,395,90,'[30, 32) ：保留 2 帧')
  for center,targets in [(632,[422,632,842]),(1157,[1052,1262])]:
   c.line([(center,400),(center,450)],arrow=False);c.line([(targets[0],450),(targets[-1],450)],arrow=False)
@@ -90,7 +83,7 @@ def build(C):
  c.save()
 
  c=C('09-state','',730)
- for x,y,t in [(80,300,'queued\n等待执行'),(610,300,'running\n正在分析'),(1140,140,'succeeded\n完成'),(1140,510,'failed\n失败'),(80,510,'cancelled\n已取消')]:c.box(x,y,280,105,t,ellipse=False,fill='#c9e4fa')
+ for x,y,t in [(80,300,'queued\n等待执行'),(610,300,'running\n正在分析'),(1140,140,'succeeded\n完成'),(1140,510,'failed\n失败'),(80,510,'cancelled\n已取消')]:c.box(x,y,280,105,t,ellipse=False,fill='#ffffff')
  c.line([(360,350),(610,350)],'领取任务')
  c.line([(890,330),(1000,330),(1000,192),(1140,192)],'成功')
  c.line([(890,380),(1000,380),(1000,562),(1140,562)])
@@ -100,10 +93,10 @@ def build(C):
  c=C('10-deployment','',830)
  c.box(60,140,610,585,'');c.box(850,140,590,585,'')
  c.text(90,165,'«device» 操作者电脑',27);c.text(880,165,'«device» GPU 主机',27)
- c.box(130,250,470,95,'浏览器\n网页交互、素材预览',fill='#fffbb0')
- c.box(130,490,470,135,'Python 启动器\n本机模拟、路由代理\n服务器连接配置',fill='#c9e4fa')
- c.box(910,250,470,95,'产品后端\n任务队列、媒体处理',fill='#fffbb0')
- c.box(910,490,470,135,'推理环境\n固定 F1 模型资产\nCUDA、FFmpeg',fill='#c9e4fa')
+ c.box(130,250,470,95,'浏览器\n网页交互、素材预览',fill='#ffffff')
+ c.box(130,490,470,135,'Python 启动器\n本机模拟、路由代理\n服务器连接配置',fill='#ffffff')
+ c.box(910,250,470,95,'产品后端\n任务队列、媒体处理',fill='#ffffff')
+ c.box(910,490,470,135,'推理环境\n固定 F1 模型资产\nCUDA、FFmpeg',fill='#ffffff')
  c.line([(365,345),(365,490)],'HTTP')
  c.line([(1145,345),(1145,490)],'子进程调用')
  c.line([(600,555),(760,555),(760,297),(910,297)])
