@@ -39,6 +39,12 @@ def embed(path):
             raise ValueError(f'Expected one image before {title}')
         key = matches[0]
         name = FIGURES[key]
+        svg_path = ROOT / 'docs/report-diagrams' / (name + '.svg')
+        svg_root = ET.fromstring(svg_path.read_bytes())
+        ratio = float(svg_root.get('height')) / float(svg_root.get('width'))
+        for extent in paragraph.xpath('.//*[local-name()="extent" or local-name()="ext"]'):
+            if extent.get('cx') and extent.get('cy'):
+                extent.set('cy', str(round(int(extent.get('cx')) * ratio)))
         blip = blips[0]
         fallback = relationships[blip.get(f"{{{NS['r']}}}embed")].get('Target')
         files[posixpath.normpath('word/' + fallback)] = (ROOT / 'docs/report-diagrams' / (name + '.png')).read_bytes()

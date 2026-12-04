@@ -8,20 +8,24 @@ FONT='C:/Windows/Fonts/msyh.ttc'
 class Canvas:
  def __init__(self,name,title,h=760):
   self.name=name;self.h=h;self.im=Image.new('RGB',(3000,h*2),'white');self.d=ImageDraw.Draw(self.im);self.svg=[]
-  self.text(60,35,title,32);self.line([(60,90),(1440,90)],arrow=False)
+  # The report caption supplies the title; keep the drawing itself compact.
  def text(self,x,y,t,size=24):
   for i,s in enumerate(t.split('\n')):
-   yy=y+i*(size+12);self.d.text((x*2,yy*2),s,font=ImageFont.truetype(FONT,size*2),fill='#203449')
-   self.svg.append(f'<text x="{x}" y="{yy+size}" font-size="{size}" fill="#203449">{html.escape(s)}</text>')
+   yy=y+i*(size+12);self.d.text((x*2,yy*2),s,font=ImageFont.truetype(FONT,size*2),fill='#252b33')
+   self.svg.append(f'<text x="{x}" y="{yy+size}" font-size="{size}" fill="#252b33">{html.escape(s)}</text>')
  def box(self,x,y,w,h,t,ellipse=False):
   coords=(x*2,y*2,(x+w)*2,(y+h)*2)
   if ellipse:
    self.d.ellipse(coords,fill='#eef5fa',outline='#46677e',width=3);self.svg.append(f'<ellipse cx="{x+w/2}" cy="{y+h/2}" rx="{w/2}" ry="{h/2}" fill="#eef5fa" stroke="#46677e"/>')
   else:
-   self.d.rectangle(coords,fill='#eef5fa',outline='#46677e',width=3);self.svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#eef5fa" stroke="#46677e"/>')
-  lines=t.split('\n');tx=x+20
-  if ellipse:tx=x+(w-max(self.d.textlength(v,font=ImageFont.truetype(FONT,48))/2 for v in lines))/2
-  self.text(tx,y+(h-len(lines)*36)/2,t)
+   radius=14 if self.name in ('02-activity','09-state') else 0
+   fill='#f1f5f8' if t else '#ffffff'
+   self.d.rounded_rectangle(coords,radius=radius*2,fill=fill,outline='#566475',width=3)
+   self.svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" stroke="#566475" stroke-width="1.5"/>')
+  lines=t.split('\n')
+  for i,s in enumerate(lines):
+   width=self.d.textlength(s,font=ImageFont.truetype(FONT,48))/2
+   self.text(x+(w-width)/2,y+(h-len(lines)*36)/2+i*36,s)
  def line(self,pts,label='',arrow=True,dash=False):
   
   for (x1,y1),(x2,y2) in zip(pts,pts[1:]):
@@ -32,10 +36,16 @@ class Canvas:
    else:self.d.line([(x1*2,y1*2),(x2*2,y2*2)],fill='#46677e',width=3)
   self.svg.append('<polyline points="'+' '.join(f'{x},{y}' for x,y in pts)+'" fill="none" stroke="#46677e" stroke-width="2"'+(' stroke-dasharray="8 5"' if dash else '')+'/>')
   if arrow:
-   x,y=pts[-1];px,py=pts[-2];a=math.atan2(y-py,x-px);p=[(x,y),(x-13*math.cos(a-.4),y-13*math.sin(a-.4)),(x-13*math.cos(a+.4),y-13*math.sin(a+.4))];self.d.polygon([(x*2,y*2) for x,y in p],fill='#46677e');self.svg.append('<polygon points="'+' '.join(f'{x},{y}' for x,y in p)+'" fill="#46677e"/>')
+   x,y=pts[-1];px,py=pts[-2];a=math.atan2(y-py,x-px);p=[(x-12*math.cos(a-.4),y-12*math.sin(a-.4)),(x,y),(x-12*math.cos(a+.4),y-12*math.sin(a+.4))];self.d.line([(x*2,y*2) for x,y in p],fill='#46677e',width=3);self.svg.append('<polyline points="'+' '.join(f'{x},{y}' for x,y in p)+'" fill="none" stroke="#46677e" stroke-width="2"/>')
   if label:self.text(pts[0][0]+12,pts[0][1]+12 if pts[0][0]==pts[1][0] else pts[0][1]-38,label,21)
  def save(self):
-  self.im.save(OUT/(self.name+'.png'),dpi=(300,300));(OUT/(self.name+'.svg')).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="{self.h}" viewBox="0 0 1500 {self.h}" font-family="Microsoft YaHei, sans-serif">'+''.join(self.svg)+'</svg>',encoding='utf-8')
+  # Crop the former banner margin, retaining enough breathing room for labels.
+  top=95
+  self.im.crop((0,top*2,3000,self.h*2)).save(OUT/(self.name+'.png'),dpi=(300,300))
+  (OUT/(self.name+'.svg')).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="{self.h-top}" viewBox="0 {top} 1500 {self.h-top}" font-family="Microsoft YaHei, sans-serif">'+''.join(self.svg)+'</svg>',encoding='utf-8')
+ def activation(self,x,y,h):
+  self.d.rectangle(((x-7)*2,y*2,(x+7)*2,(y+h)*2),fill='white',outline='#566475',width=2)
+  self.svg.append(f'<rect x="{x-7}" y="{y}" width="14" height="{h}" fill="white" stroke="#566475"/>')
 
 def build():
  c=Canvas('01-progress','项目进度｜从模型方案到可演示产品',570)
@@ -46,7 +56,7 @@ def build():
  c=Canvas('02-activity','UML 活动图｜分析、复核与导出',930)
  for y,t in [(130,'导入视频 · 选择目标画幅'),(250,'提交任务 · 轮询状态'),(390,'检查分析结果'),(530,'选择片段 · 调整边界'),(670,'生成导出快照 · 排队编码'),(810,'下载文件 · 保留任务记录')]:
   c.box(130,y,650,75,t)
-  if y<810:c.line([(455,y+75),(455,y+120)])
+  if y<810:c.line([(455,y+75),(455,{130:250,250:390,390:530,530:670,670:810}[y])])
  c.line([(780,287),(980,287)],'[失败]');c.box(980,250,450,100,'显示错误\n重新导入或新建重试')
  c.line([(780,427),(980,427)],'[空预测]');c.box(980,390,450,100,'仅导出空 JSONL\n不生成空 MP4')
  c.line([(780,567),(980,567)],'[全部取消勾选]');c.box(980,530,450,100,'禁用拼接导出\n重新选择片段')
@@ -88,8 +98,9 @@ def build():
  xs=[140,440,740,1040,1350]
  for x,t in zip(xs,['浏览器','HTTP API','任务存储','单 worker','模型／媒体']):
   c.box(x-100,120,200,70,t);c.line([(x,190),(x,950)],arrow=False,dash=True)
- for y,a,b,t in [(240,0,1,'上传素材 / 创建任务'),(310,1,2,'持久化 queued'),(380,1,0,'202 · task_id'),(450,3,2,'领取任务 → running'),(520,3,4,'predict(request)'),(590,4,3,'预测结果 / 错误'),(660,3,2,'succeeded / failed'),(730,0,1,'轮询并获取预测 / 预览'),(800,0,1,'编辑后提交导出 · export_id'),(870,3,4,'make_plan → FFmpeg'),(940,0,1,'查询导出状态并下载')]:
-  c.line([(xs[a],y),(xs[b],y)],arrow=True);c.text(min(xs[a],xs[b])+10,y-32,t,19)
+ for x,y,h in [(440,230,155),(740,300,30),(1040,440,225),(1350,510,85),(440,720,95),(1350,860,35),(440,930,30)]:c.activation(x,y,h)
+ for y,a,b,t in [(240,0,1,'上传并提交分析'),(310,1,2,'保存排队任务'),(380,1,0,'返回任务编号'),(450,3,2,'领取待执行任务'),(520,3,4,'调用分析模型'),(590,4,3,'返回结果或错误'),(660,3,2,'保存最终状态'),(730,0,1,'查询结果与预览'),(800,0,1,'提交编辑后导出'),(870,3,4,'按方案生成视频'),(940,0,1,'查询并下载成片')]:
+  c.line([(xs[a],y),(xs[b],y)],arrow=True,dash=y in (380,590));c.text(min(xs[a],xs[b])+10,y-32,t,23)
  c.text(60,995,'轮询可重复；分析与导出分别记录状态；失败返回错误，不生成伪成功结果。',22);c.save()
  c=Canvas('09-state','UML 状态图｜预测任务生命周期',690)
  for x,y,t in [(80,240,'queued\n等待执行'),(590,240,'running\n正在预测'),(1110,140,'succeeded\n结果已保存'),(1110,440,'failed\n错误已保存'),(80,440,'cancelled\n用户取消')]:c.box(x,y,310,110,t)
