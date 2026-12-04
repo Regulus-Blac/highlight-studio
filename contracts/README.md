@@ -116,3 +116,19 @@ HTTP 错误体保持原 `error.code/message`，执行错误使用 `code/message/
 `origin` 为64位小写十六进制来源摘要，远程记录沿用原 server_id，本机库按绝对 runtime 路径生成摘要。同一来源的不同预测不能覆盖同一 task_id（409 history_conflict）。导入只接受完整成功结果，并验证 video_id、画幅、engine/mock一致；已有源摘要不一致返回409 source_changed，即使客户端未提交sha256也不会绕过已有摘要。旧本机库以只读连接发现，按需复制原视频和已成功成片。
 
 历史命名空间不开放预测创建或取消。没有原视频时可以读取结果、下载原 JSONL；生成 MP4需要原视频、FFmpeg/FFprobe和本机媒体依赖。前端浏览器缓存另支持接口不可用时下载已保存资料，不改变服务端状态或伪造任务。完整使用说明见[离线历史初稿](../docs/changes/2026-12-03-offline-history.md)。
+
+## 默认预设示例（2026-12-04）
+
+普通本机后端及统一入口提供以下可选v1能力，与远程连接无关。缺少示例包时描述返回available=false，页面和正常任务继续可用。
+
+| 方法与路径 | 请求/响应 | 含义 |
+|---|---|---|
+| `GET /api/v1/demo-sample` | `demo-sample.schema.json` | 可用性、固定视频标识、本机历史来源、说明、元数据、约10秒演示时长 |
+| `GET /api/v1/demo-sample/source` | 预设MP4，支持Range | 固定白名单视频，不能指定本机路径 |
+| `POST /api/v1/demo-sample/tasks` | `demo-sample-request.schema.json` → `task.schema.json`，新建202/幂等重放200 | 仅接受当前示例标识和9:16/16:9；不接受上传ID或视频字节 |
+| `/sample/api/v1/tasks/{id}` 及 `/result`、`/source`、`/preview`、`/cancel` | 复用现有tasks、prediction、preview v1 | 独立本机示例任务库；running阶段为约10秒可中断等待，然后读取预设对象 |
+| `/sample/api/v1/exports`、`/{id}`、`/{id}/file` | 复用export v1及Range | 只使用本机CPU导出，保留mock=true |
+
+`/sample/`为本机传输前缀；响应source_url和artifact.url继续使用v1地址，前端为示例记录加前缀。原预测、媒体规则、正常上传任务和远程模型请求不变。示例engine固定`preset-demo-v1`、mock=true；视频内容摘要固定到sample_id和worker身份，不能将任意用户视频套用预设。三个预设时段在准备时写入清单，点击预测只等待和读取，不分析视频。排队取消、幂等、重启中断语义与现有任务相同；不伪造百分比进度。
+
+所有示例控制/媒体路由只允许本机同源调用。示例包不进入Git；无包或损坏时返回明确不可用，正常功能保持。资源准备见[说明初稿](../docs/changes/2026-12-04-default-sample.md)。

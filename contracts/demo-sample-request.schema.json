@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PresetDemoTaskRequestV1",
+  "type": "object", "additionalProperties": false,
+  "required": ["api_version", "sample_id", "target_ratio"],
+  "properties": {
+    "api_version": {"const": "1"},
+    "sample_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "target_ratio": {"enum": [[9, 16], [16, 9]]}
+  }
+}

@@ -306,6 +306,11 @@ def make_server(profile, process, *, runtime=None, adapter=None, history_roots=(
                 return
             if connection.local_demo and history.handle(self):
                 return
+            if connection.local_demo and self.path.startswith(('/api/v1/demo-sample', '/sample/api/v1/')):
+                method = getattr(super(), 'do_'+self.command, None)
+                if method: method()
+                else: self.error(405, 'method_not_allowed', 'Use GET or POST')
+                return
             if self.path == '/api/v1/remote-config' and connection.local_demo:
                 if not connection.saved_config_path:
                     self.error(404, 'not_found', 'Use Start-Demo to configure the remote')

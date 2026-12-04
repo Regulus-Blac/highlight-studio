@@ -1,6 +1,6 @@
 # Highlight Studio · 视频高光剪辑课程项目
 
-更新：2026-12-03。ABDE共同维护大学生示例项目，A/B本阶段不再训练模型。当前使用固定F1新视频推理配方；重点完善启动、网页使用和演示，不建设商用多用户平台。
+更新：2026-12-04。ABDE共同维护大学生示例项目，A/B本阶段不再训练模型。当前使用固定F1新视频推理配方；重点完善启动、网页使用和演示，不建设商用多用户平台。
 
 [当前能力/限制](docs/STATUS_20261125.md) · [ABDE最终改进分工计划](docs/FINAL_IMPROVEMENTS_PLAN_20261125.md) · [真实演示启动](docs/demo-runbook.md) · [文档更正清单](docs/DOCS_RECONCILIATION_20261125.md)
 
@@ -18,6 +18,20 @@ python -m apps.backend.server --port 8001 --runtime runtime/local-demo --adapter
 打开http://127.0.0.1:8001，选择“体验演示模式”。页面可上传视频、选择16:9/9:16、查看任务、编辑片段、预览、导出原声MP4或JSONL。模拟选段为固定规则，页面保留演示标记，API持续标记mock=true，不能作为AI效果。
 
 `python scripts/create_demo_video.py`可生成runtime/demo/source.mp4合成样片。前端使用原生HTML/CSS/JavaScript，不需要npm构建。仅运行`python -m apps.backend.server`默认是空Mock：可以检查接口，但没有高光成片。
+
+## 默认示例视频：无需上传和模型
+
+选择视频的区域新增“使用默认示例视频”。选中后点击“开始预测（示例）”，约10秒后显示固定的三段高光，随后可以预览、修改时间、单段或拼接导出 MP4/JSONL。页面持续标注“预设示例”，数据保持 `mock=true`；即使云端模型已就绪，也不会向它提交示例任务。
+
+视频与预设结果按仓库规则放在被忽略的 `runtime/demo-sample/`，不进入 Git。本机已从既有 `0.mp4` 准备好10.5秒示例，原历史任务及视频未修改。其他电脑可复制这个示例目录，或先生成独立合成示例：
+
+```sh
+python scripts/prepare_demo_sample.py
+# 使用自己准备的至少10.5秒视频：
+python scripts/prepare_demo_sample.py --source /path/to/example.mp4
+```
+
+两条命令二选一，已有示例时脚本拒绝覆盖。准备后重启本机服务；无需比赛子模块、GPU、模型下载或 SSH。首次准备与 MP4 导出需要 FFmpeg/FFprobe，操作和验证见[示例流程初稿](docs/changes/2026-12-04-default-sample.md)。
 
 ## 真实F1演示：连接已有GPU部署
 

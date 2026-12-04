@@ -16,20 +16,24 @@ from services.task_service.worker import TaskWorker
 from services.media.probe import MediaError, probe
 from services.media.service import MediaService
 from services.media.http import send_file
+from services.demo_sample import DEFAULT_ASSETS, DemoSampleService
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProductServer(ThreadingHTTPServer):
     worker = None
+    demo_sample = None
 
     def server_close(self):
+        if self.demo_sample:
+            self.demo_sample.close()
         if self.worker:
             self.worker.close()
         super().server_close()
 
 
-def make_server(host="127.0.0.1", port=8000, *, runtime=None, adapter=None, start_worker=True, max_upload_bytes=512 * 1024 * 1024, cors_origin=None, allow_mock_media=False):
+def make_server(host="127.0.0.1", port=8000, *, runtime=None, adapter=None, start_worker=True, max_upload_bytes=512 * 1024 * 1024, cors_origin=None, allow_mock_media=False, sample_assets=DEFAULT_ASSETS):
     store = TaskStore(runtime or ROOT / "runtime")
     adapter = adapter or MockAdapter()
     legacy_jobs = {}
@@ -83,6 +87,8 @@ def make_server(host="127.0.0.1", port=8000, *, runtime=None, adapter=None, star
             self.end_headers()
 
         def do_GET(self):
+            if server.demo_sample.handle(self):
+                return
             path = urlsplit(self.path).path
             try:
                 if path in {"/", "/assets/styles.css", "/assets/app.js"}:
@@ -185,6 +191,8 @@ def make_server(host="127.0.0.1", port=8000, *, runtime=None, adapter=None, star
             self.respond(201, response)
 
         def do_POST(self):
+            if server.demo_sample.handle(self):
+                return
             path = urlsplit(self.path).path
             try:
                 if path == "/api/v1/uploads":
@@ -232,6 +240,7 @@ def make_server(host="127.0.0.1", port=8000, *, runtime=None, adapter=None, star
                 self.error(500, "internal_error", "Task service could not complete this request")
 
     server = ProductServer((host, port), Handler)
+    server.demo_sample = DemoSampleService(store.root/'demo-sample', sample_assets)
     server.store = store
     server.adapter = adapter
     server.media = media

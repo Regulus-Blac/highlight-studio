@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OptionalPresetDemoV1",
+  "type": "object", "additionalProperties": false,
+  "required": ["api_version", "available", "sample"],
+  "properties": {
+    "api_version": {"const": "1"},
+    "available": {"type": "boolean"},
+    "sample": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["sample_id", "history_id", "title", "filename", "description", "source_url", "metadata", "demo_seconds", "mock"],
+          "properties": {
+            "sample_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+            "history_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "title": {"type": "string", "minLength": 1},
+            "filename": {"type": "string", "minLength": 1},
+            "description": {"type": "string"},
+            "source_url": {"const": "/api/v1/demo-sample/source"},
+            "metadata": {"$ref": "media-metadata.schema.json"},
+            "demo_seconds": {"const": 10},
+            "mock": {"const": true}
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [{"if": {"properties": {"available": {"const": true}}}, "then": {"properties": {"sample": {"type": "object"}}}, "else": {"properties": {"sample": {"type": "null"}}}}]
+}

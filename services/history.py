@@ -161,6 +161,8 @@ class HistoryService:
             raise TaskError(400, 'invalid_history', '无效的存档标识。')
         with self.lock:
             if self.closed: raise TaskError(503, 'history_unavailable', '本机历史服务正在停止。')
+            if task_id and origin not in self.locals:
+                self.discover()  # A preset-demo runtime may have appeared after page startup.
             if origin not in self.contexts:
                 self.contexts[origin] = HistoryContext(self.root/origin)
             context = self.contexts[origin]
