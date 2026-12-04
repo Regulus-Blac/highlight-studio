@@ -50,15 +50,17 @@ function inspect(path){
    await page.screenshot({path:`runtime/default-sample-check/select-${width}.png`,fullPage:true});
   }
   await page.setViewportSize({width:1440,height:1050});
-  await page.locator('#choose-sample').click();await expect(page.locator('#service-label')).toHaveText('示例视频演示');
-  await expect(page.locator('#mode-notice')).toContainText('不调用 AI');
+  const ordinaryCopy=async()=>assert(!/示例|演示|模拟|预设/.test(await page.locator('body').innerText()),'Preset uses ordinary user-facing copy');
+  await page.locator('#choose-sample').click();await expect(page.locator('#service-label')).toHaveText('服务已连接');
+  await expect(page.locator('#mode-notice')).toBeHidden();await expect(page.locator('#start-analysis')).toHaveText('✦ 开始分析');
+  await ordinaryCopy();
   assert.equal(await page.locator('#file-input').evaluate(input=>input.files.length),0);
   await page.waitForFunction(()=>document.getElementById('video').readyState>=1);
   const started=Date.now();await page.locator('#start-analysis').click();
-  await expect(page.locator('#task-state')).toContainText('示例演示进行中',{timeout:4000});
-  await page.reload();await expect(page.locator('#task-state')).toContainText('示例演示进行中');
+  await expect(page.locator('#task-state')).toContainText('正在分析视频',{timeout:4000});
+  await page.reload();await expect(page.locator('#task-state')).toContainText('正在分析视频');await ordinaryCopy();
   assert.equal(await page.locator('.segment-row').count(),0,'Results cannot appear before the preset wait finishes');
-  await expect(page.locator('#task-state')).toContainText('示例演示完成',{timeout:16000});
+  await expect(page.locator('#task-state')).toHaveText('高光分析完成',{timeout:16000});await ordinaryCopy();
   const elapsed=Date.now()-started;assert(elapsed>=9500&&elapsed<18000,`Expected about ten seconds, got ${elapsed}ms`);
   await expect(page.locator('.segment-row')).toHaveCount(3);
   assert(!requests.some(r=>r.method==='POST'&&(/\/remote\/.*\/api\/v1\/(tasks|uploads|exports)/.test(r.path)||r.path==='/api/v1/uploads'||r.path==='/demo/api/v1/uploads')),'Preset must never upload or create an inference task');
@@ -86,9 +88,15 @@ function inspect(path){
   const result=JSON.parse(fs.readFileSync(await jsonl.path(),'utf8'));assert(result.mock);assert.equal(result.engine,'preset-demo-v1');assert.equal(result.predictions.length,108);
   console.log('PASS edited sample supports cropped playback, independent MP4, selected-clip concatenation, original audio and explicitly mock JSONL');
   await page.reload();await expect(page.locator('.segment-row')).toHaveCount(3);await expect(page.locator('#export-duration')).toHaveText('3.60 秒');
-  assert(await page.locator('#task-state').innerText().then(text=>text.includes('示例演示完成')));
+  await expect(page.locator('#task-state')).toHaveText('高光分析完成');await ordinaryCopy();
+  await page.locator('[data-view=settings]').click();await expect(page.locator('#settings-mode')).toHaveText('本机处理');await ordinaryCopy();
+  await page.locator('[data-view=history]').click();await expect(page.locator('.history-card')).toHaveCount(1);await expect(page.locator('#history-title')).toHaveText('video.mp4');await ordinaryCopy();
+  await page.locator('[data-view=editor]').click();
   for(const width of [1440,390]){await page.setViewportSize({width,height:1050});await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0);});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`runtime/default-sample-check/result-${width}.png`,fullPage:true});}
-  assert.deepEqual(errors,[]);console.log('PASS saved sample edits/results restore without another wait, desktop/mobile layout and no JavaScript errors');
+  await page.waitForFunction(()=>state.record.sourceCached);
+  await page.route('**/*',route=>/^\/(api|demo|remote|history|sample)\//.test(new URL(route.request().url()).pathname)?route.abort():route.continue());
+  await page.reload();await expect(page.locator('#task-state')).toHaveText('已打开历史任务');await expect(page.locator('#video')).toHaveAttribute('src',/^blob:/);await ordinaryCopy();
+  assert.deepEqual(errors,[]);console.log('PASS ordinary copy for processing, settings, exports, history and offline reload, with preserved preset data');
   await context.close();
  }catch(error){console.error(stderr);throw error;}
  finally{if(browser)await browser.close();child.stdin.end('\n');if(child.exitCode===null)await new Promise(resolve=>{const timer=setTimeout(()=>{child.kill();resolve();},7000);child.once('exit',()=>{clearTimeout(timer);resolve();});});}
