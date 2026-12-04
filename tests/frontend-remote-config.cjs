@@ -84,9 +84,9 @@ finally:
   await expect(page.locator('#remote-host')).toHaveValue('127.0.0.2');await expect(page.locator('#remote-password')).toHaveValue('');
   const storage=await context.storageState();assert(!JSON.stringify(storage).includes('fixture-password'));assert(!JSON.stringify(storage).includes('wrong-password'));
   await page.locator('[data-view=history]').click();await expect(page.locator('.history-card')).toHaveCount(1);
-  await expect(page.locator('.history-card')).toBeEnabled();await expect(page.locator('.history-card')).toContainText('查看旧记录');
+  await expect(page.locator('.history-card')).toBeEnabled();await expect(page.locator('.history-card')).toContainText('已完成');
   const requests=[];page.on('request',r=>requests.push(r.url()));
-  await page.evaluate(()=>restore(state.records[0]));await expect(page.locator('#message-text')).toContainText('只保存了任务信息');
+  await page.evaluate(()=>restore(state.records[0]));await expect(page.locator('#message-text')).toContainText('暂时无法读取这条任务');
   assert(!requests.some(url=>url.includes('/tasks/')),'An old record must never query the new server');
   console.log('PASS offline configuration persists after reload; old remote records cannot reach a new server');
 

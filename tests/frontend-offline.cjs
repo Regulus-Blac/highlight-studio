@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as directory:
   await page.locator('#refresh-service').click();
   await expect(page.locator('#cloud-availability')).toHaveText('可以使用');
   await expect(page.locator('#debug-mode')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#service-label')).toHaveText(/本机测试已就绪|本机历史记录/);
+  await expect(page.locator('#service-label')).toHaveText(/本机测试已就绪|查看历史任务/);
   await page.reload();await expect(page.locator('#task-state')).toContainText('演示已完成');
   assert(/\/demo\/api\/v1\/tasks\/|^blob:|\/history\//.test(await page.locator('#video').getAttribute('src')));
   await page.locator('#new-project').click();await page.locator('#new-dialog button[value=confirm]').click();
@@ -120,8 +120,8 @@ with tempfile.TemporaryDirectory() as directory:
    localStorage.setItem('highlight.studio.workspace.v1.remote.real',JSON.stringify({records:[record],activeId:taskId}));
   },{taskId});
   await old.goto(base);
-  await expect(old.locator('#message-text')).toContainText('只保存了任务信息');
-  await expect(old.locator('#task-state')).toContainText('已打开历史记录');
+  await expect(old.locator('#message-text')).toContainText('暂时无法读取这条任务');
+  await expect(old.locator('#task-state')).toContainText('任务结果暂不可用');
   assert(!oldRequests.some(path=>path.includes(`/tasks/${taskId}`)),'Offline metadata must open without contacting an unavailable inference service');
   assert(!oldRequests.some(path=>path.includes(`/demo/api/v1/tasks/${taskId}`)));
   await old.locator('#debug-mode').click();

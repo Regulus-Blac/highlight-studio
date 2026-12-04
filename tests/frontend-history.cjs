@@ -36,6 +36,11 @@ with tempfile.TemporaryDirectory() as directory:
   },info);
   await page.goto(info.base);await page.locator('[data-view=history]').click();await expect(page.locator('.history-card')).toHaveCount(2);
   await page.getByRole('button',{name:/本机旧视频/}).click();await expect(page.locator('#task-state')).toContainText('演示已完成');
+  await expect(page.locator('#editor-view #history-detail')).toHaveCount(0);
+  await expect(page.locator('#history-detail')).toBeHidden();
+  await page.locator('[data-view=history]').click();
+  await expect(page.locator('#history-view #history-detail')).toBeVisible();
+  await expect(page.locator('#history-title')).toHaveText('本机旧视频.mp4');
   await expect(page.locator('#history-source-download')).toBeVisible();await expect(page.locator('#history-result-download')).toBeEnabled();
   const rawDownload=page.waitForEvent('download');await page.locator('#history-result-download').click();const raw=await rawDownload;
   const empty=JSON.parse(fs.readFileSync(await raw.path(),'utf8'));assert.equal(empty.mock,true);assert.deepEqual(empty.predictions,[]);
@@ -48,7 +53,7 @@ with tempfile.TemporaryDirectory() as directory:
   const upload=await page.request.post(`${info.base}/api/v1/history/${origin}/uploads?upload_id=${videoId}&filename=历史高光.mp4`,{data:source,headers:{'Content-Type':'application/octet-stream'}});assert.equal(upload.status(),201);
   const saved=await page.request.post(`${info.base}/api/v1/history/${origin}/snapshot`,{data:{api_version:'1',filename:'历史高光.mp4',task}});assert.equal(saved.status(),200);
   await page.locator('[data-view=history]').click();await page.locator('#history-refresh').click();await page.getByRole('button',{name:/历史高光.mp4/}).click();
-  await expect(page.locator('.segment-row')).toHaveCount(2);await expect(page.locator('#service-label')).toHaveText('本机历史记录');
+  await expect(page.locator('.segment-row')).toHaveCount(2);await expect(page.locator('#service-label')).toHaveText('查看历史任务');
   await page.waitForFunction(()=>state.record.sourceCached);
   const mp4Download=page.waitForEvent('download');await page.locator('#export-button').click();const mp4=await mp4Download;
   const mp4Bytes=fs.readFileSync(await mp4.path());assert(mp4Bytes.includes(Buffer.from('ftyp')));await page.waitForFunction(()=>!!state.record.cachedExport);
@@ -64,7 +69,7 @@ with tempfile.TemporaryDirectory() as directory:
   console.log('PASS restored real-format result produces an actual MP4 with no inference model');
 
   await page.route('**/*',route=>{const path=new URL(route.request().url()).pathname;return /^\/(api|demo|remote|history)\//.test(path)?route.abort():route.continue();});
-  await page.reload();await expect(page.locator('#task-state')).toContainText('已打开本机保存的预测结果');
+  await page.reload();await expect(page.locator('#task-state')).toContainText('已打开历史任务');
   await expect(page.locator('#video')).toHaveAttribute('src',/^blob:/);await page.waitForFunction(()=>document.getElementById('video').readyState>=1);
   await expect(page.locator('#download')).toBeVisible();const cachedDownload=page.waitForEvent('download');await page.locator('#download').click();const cached=await cachedDownload;
   assert.deepEqual(fs.readFileSync(await cached.path()),mp4Bytes,'Cached MP4 bytes must match the original render');
@@ -73,19 +78,18 @@ with tempfile.TemporaryDirectory() as directory:
   console.log('PASS every API blocked: browser-cached video, MP4 re-download and JSONL export');
 
   await page.locator('[data-view=history]').click();await page.getByRole('button',{name:/仅剩任务信息/}).click();
-  await expect(page.locator('#task-state')).toContainText('已打开历史记录');await expect(page.locator('#history-import-result')).toBeEnabled();await expect(page.locator('#history-result-download')).toBeDisabled();
-  await page.unroute('**/*');await page.locator('#refresh-service').click();
-  await page.locator('#history-result-file').setInputFiles({name:'saved-result.jsonl',mimeType:'application/x-ndjson',buffer:Buffer.from(JSON.stringify({...result,video_id:'c'.repeat(32)})+'\n')});
-  await expect(page.locator('#task-state')).toContainText('已导入保存的预测结果');
-  await page.locator('#history-source-file').setInputFiles(info.source);await expect(page.locator('.segment-row')).toHaveCount(2);await page.waitForFunction(()=>!state.busy);
-  await page.locator('#export-format').selectOption('mp4');const recoveredDownload=page.waitForEvent('download');await page.locator('#export-button').click();await recoveredDownload;
-  await page.locator('#history-source-file').setInputFiles({name:'wrong.mp4',mimeType:'video/mp4',buffer:Buffer.from('wrong source')});
-  await expect(page.locator('#message-text')).toContainText('不一致');await page.waitForFunction(()=>!state.busy);
-  console.log('PASS metadata-only record recovers from saved JSONL plus original video, with source hash protection');
+  await expect(page.locator('#task-state')).toContainText('任务结果暂不可用');
+  await expect(page.locator('#message-text')).toContainText('暂时无法读取这条任务');
+  await page.locator('[data-view=history]').click();
+  await expect(page.locator('#history-title')).toHaveText('仅剩任务信息.mp4');
+  await expect(page.locator('#history-result-download')).toBeDisabled();
+  assert.equal(await page.locator('#history-import-new,#history-import-result,#history-relink-source,#history-record-download,#history-result-file,#history-source-file').count(),0,'Task history must not expose recovery or debug tools');
+  assert(!await page.locator('#history-view').innerText().then(text=>/刷新本机记录|本机已保存|导入已保存结果|存档/.test(text)));
+  console.log('PASS unavailable result uses a simple message, with no recovery tools or storage jargon');
   fs.mkdirSync('runtime/history-fix',{recursive:true});
   await page.locator('#dismiss-message').click();
   for(const width of [1440,390]){await page.setViewportSize({width,height:1050});await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0);});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(width===390)assert((await page.locator('#history-result-download').boundingBox()).width>=130,'History actions must stay readable on mobile');await page.screenshot({path:`runtime/history-fix/history-${width}.png`,fullPage:true});}
-  assert.deepEqual(errors,[]);console.log('PASS metadata-only records stay readable with honest recovery prompts, desktop/mobile fit');
+  assert.deepEqual(errors,[]);console.log('PASS history downloads stay on the task page, desktop/mobile fit and no browser errors');
   await context.close();
  }catch(error){console.error(stderr.slice(-5000));throw error;}
  finally{if(browser)await browser.close();child.stdin.end('\n');if(child.exitCode===null)await new Promise(resolve=>{const timer=setTimeout(()=>{child.kill();resolve();},7000);child.once('exit',()=>{clearTimeout(timer);resolve();});});}
