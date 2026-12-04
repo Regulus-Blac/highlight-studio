@@ -19,3 +19,5 @@
 重绘：Windows 安装 Pillow 后执行 `python scripts/render_report_diagrams.py`。字体默认使用微软雅黑。随后安装 lxml 并执行 `python scripts/embed_report_svgs.py`，按图题将 SVG 和 PNG 回退图同步嵌入 Word。后续修改图的比例时，应同步调整 Word 内图片尺寸并重新更新目录。
 
 原图2-2用例图与功能列表重复，已移除；第2章后续界面图顺次重新编号。
+
+2026-12-04 配图重新构图：参考图书馆范文的浅蓝节点与分支布局，以及音乐教学范文图2-4的淡黄参与者框、长执行条和虚线返回。活动图采用菱形分支，类图采用三栏结构，裁剪策略采用浅蓝椭圆分支。项目进度图改为里程碑分支图，不再称为甘特图。具体布局在 `scripts/report_reference_layouts.py`，内容仍依据本项目，不沿用范文中的业务实体。
